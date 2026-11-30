@@ -110,7 +110,7 @@ func TestSearchRoutesAndLiveContent(t *testing.T) {
 			t.Fatalf("invalid search %q returned %d", bad, w.Code)
 		}
 	}
-	result, err := s.search(t.Context(), "%", "")
+	result, err := s.search(t.Context(), searchFilter{Query: "%"}, "")
 	if err != nil || len(result.Hits) != 1 || result.Hits[0].Kind() != "Post" {
 		t.Fatalf("percent should be literal: %+v, %v", result, err)
 	}
@@ -120,14 +120,14 @@ func TestSearchRoutesAndLiveContent(t *testing.T) {
 	if err := s.DeleteContent(t.Context(), member, reply, true); err != nil {
 		t.Fatal(err)
 	}
-	result, err = s.search(t.Context(), "réunion", "")
+	result, err = s.search(t.Context(), searchFilter{Query: "réunion"}, "")
 	if err != nil || len(result.Hits) != 1 || result.Hits[0].Kind() != "Photo description" {
 		t.Fatalf("search kept stale text: %+v, %v", result, err)
 	}
 	if err := s.DeleteContent(t.Context(), 1, id, false); err != nil {
 		t.Fatal(err)
 	}
-	result, err = s.search(t.Context(), "réunion", "")
+	result, err = s.search(t.Context(), searchFilter{Query: "réunion"}, "")
 	if err != nil || len(result.Hits) != 0 {
 		t.Fatalf("deleted content appears in search: %+v, %v", result, err)
 	}
@@ -152,7 +152,7 @@ func TestSearchPaginationWithTiedPostsAndReplies(t *testing.T) {
 	seen := make(map[string]bool)
 	var before string
 	for range 3 {
-		page, err := s.search(t.Context(), "shared word", before)
+		page, err := s.search(t.Context(), searchFilter{Query: "shared word"}, before)
 		if err != nil || len(page.Hits) > PageSize {
 			t.Fatalf("invalid page: %+v, %v", page, err)
 		}
@@ -173,5 +173,64 @@ func TestSearchPaginationWithTiedPostsAndReplies(t *testing.T) {
 	}
 	if want := 2 * (PageSize + 3); len(seen) != want {
 		t.Fatalf("got %d matches, want %d", len(seen), want)
+	}
+
+	filter := searchFilter{Author: "Owner", From: "1970-01-01", Through: "1970-01-01", Kind: "reply"}
+	page, err := s.search(t.Context(), filter, "")
+	if err != nil || len(page.Hits) != PageSize {
+		t.Fatal("unexpected filtered page", len(page.Hits), err)
+	}
+	next, err := url.Parse(page.Next)
+	if err != nil || next.Path != "/search" {
+		t.Fatal("missing next page", page.Next, err)
+	}
+	for key, value := range filter.values() {
+		if next.Query().Get(key) != value[0] {
+			t.Errorf("the next page lost filter %q: %s", key, page.Next)
+		}
+	}
+	page, err = s.search(t.Context(), filter, next.Query().Get("before"))
+	if err != nil || len(page.Hits) != 3 || page.Next != "" {
+		t.Fatal("unexpected last page of filtered results", page, err)
+	}
+}
+
+func TestSearchFilters(t *testing.T) {
+	s, _, c := webFixture(t)
+	member := testMember(t, s, "reader")
+	photo := testPhoto(t)
+	photo.Alt = "The old oak"
+	post, err := s.CreatePost(t.Context(), 1, "Under the old oak", testKey(), []Photo{photo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := s.AddReply(t.Context(), member, post, "The old oak at dusk", testKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec("UPDATE posts SET created_at=1735689599 WHERE id=?", post); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec("UPDATE replies SET created_at=1735689600 WHERE id=?", reply); err != nil {
+		t.Fatal(err)
+	}
+	c.signIn(t, "reader")
+	for _, tc := range []struct{ path, present, absent string }{
+		{"?kind=photo&author=owN&through=2024-12-31", "Photo description by Owner", "Reply by Reader"},
+		{"?author=Reader&from=2025-01-01&q=oak", "Reply by Reader", "Photo description by Owner"},
+		{"?kind=post", "Post by Owner", "Photo description by Owner"},
+		{"?kind=photo&author=Reader", "No results found", "Photo description by Owner"},
+		{"?kind=photo&from=2025-01-01", "No results found", "Photo description by Owner"},
+	} {
+		response := c.request("GET", "/search"+tc.path, nil, nil)
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), tc.present) ||
+			strings.Contains(response.Body.String(), tc.absent) {
+			t.Errorf("filter %q returned unexpected results (%d)", tc.path, response.Code)
+		}
+	}
+	for _, query := range []string{"kind=archive", "kind=post&kind=reply", "author=%00", "author=%FF", "from=2025-02-29", "from=2025-01-02&through=2025-01-01"} {
+		if response := c.request("GET", "/search?"+query, nil, nil); response.Code != http.StatusBadRequest {
+			t.Errorf("invalid filter %q returned %d", query, response.Code)
+		}
 	}
 }

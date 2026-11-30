@@ -65,7 +65,8 @@ before you invite anyone.
 - Join with an invitation link and see the group's earlier posts.
 - Post short or long text, links, and up to ten photos with descriptions.
 - Open a photo and browse the rest of that post's photos in order.
-- Search posts, replies, and photo descriptions from **Search**.
+- Search posts, replies, and photo descriptions by keyword, author, date
+  range, or kind. Date filters include both endpoints and use UTC.
 - Reply, save posts for later, and edit or remove their own words.
 - Open **Catch up** to read from a private bookmark, oldest first. Use
   **Mark caught up** to move the bookmark.

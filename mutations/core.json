@@ -1,5 +1,13 @@
 [
   {
+    "name": "memory search keeps the chosen content type",
+    "file": "internal/folkweave/search.go",
+    "before": "AND (?=-1 OR kind=?)",
+    "after": "AND (?=-1 OR kind>=?)",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchFilters$"
+  },
+  {
     "name": "password sign-in requires the enrolled authenticator",
     "file": "internal/folkweave/handlers.go",
     "before": "if a.finishFirstFactor(w, r, u.ID, hash) {",

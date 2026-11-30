@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"modernc.org/sqlite"
@@ -64,9 +65,41 @@ func (h searchHit) URL() string {
 }
 
 type searchPage struct {
-	Query string
-	Hits  []searchHit
-	Next  string
+	searchFilter
+	Hits []searchHit
+	Next string
+}
+
+type searchFilter struct {
+	Query, Author, From, Through, Kind string
+}
+
+func (f searchFilter) Active() bool { return f != (searchFilter{}) }
+
+func (f searchFilter) values() url.Values {
+	params := url.Values{}
+	for key, value := range map[string]string{
+		"q": f.Query, "author": f.Author, "from": f.From, "through": f.Through, "kind": f.Kind,
+	} {
+		if value != "" {
+			params.Set(key, value)
+		}
+	}
+	return params
+}
+
+func searchDate(day string, inclusiveEnd bool) (int64, error) {
+	if day == "" {
+		return 0, nil
+	}
+	date, err := time.Parse(time.DateOnly, day)
+	if err != nil || date.Format(time.DateOnly) != day {
+		return 0, ErrInvalid
+	}
+	if inclusiveEnd {
+		date = date.AddDate(0, 0, 1)
+	}
+	return date.Unix(), nil
 }
 
 func searchBefore(raw string) (searchPosition, error) {
@@ -82,24 +115,37 @@ func searchBefore(raw string) (searchPosition, error) {
 	return searchPosition(parts), nil
 }
 
-func (s *Store) search(ctx context.Context, q, before string) (searchPage, error) {
-	q = strings.TrimSpace(q)
-	page := searchPage{Query: q}
-	if !validText(q, searchLength, false) {
+func (s *Store) search(ctx context.Context, filter searchFilter, before string) (searchPage, error) {
+	filter.Query = strings.TrimSpace(filter.Query)
+	filter.Author = strings.TrimSpace(filter.Author)
+	page := searchPage{searchFilter: filter}
+	if !validText(filter.Query, searchLength, false) || !validText(filter.Author, searchLength, false) {
 		return page, ErrInvalid
 	}
-	if q == "" && before == "" {
+	if !filter.Active() && before == "" {
 		return page, nil
+	}
+	from, err := searchDate(filter.From, false)
+	if err != nil {
+		return page, err
+	}
+	through, err := searchDate(filter.Through, true)
+	if err != nil || (filter.From != "" && filter.Through != "" && from >= through) {
+		return page, ErrInvalid
+	}
+	kind, ok := map[string]int{"": -1, "post": postMatch, "reply": replyMatch, "photo": photoMatch}[filter.Kind]
+	if !ok {
+		return page, ErrInvalid
 	}
 	var cursor searchPosition
 	if before != "" {
 		var err error
 		cursor, err = searchBefore(before)
-		if err != nil || q == "" {
+		if err != nil || !filter.Active() {
 			return page, ErrInvalid
 		}
 	}
-	needle := strings.ToLower(q)
+	needle := strings.ToLower(filter.Query)
 	rows, err := s.db.QueryContext(ctx, `
 WITH hits(stamp,post_id,kind,reply_id,position,photo_id,author,body) AS (
  SELECT p.created_at,p.id,0,0,0,'',u.name,p.body
@@ -116,8 +162,12 @@ WITH hits(stamp,post_id,kind,reply_id,position,photo_id,author,body) AS (
 )
 SELECT stamp,post_id,kind,reply_id,position,photo_id,author,body FROM hits
 WHERE (?='' OR (stamp,post_id,kind,reply_id,position) < (?,?,?,?,?))
+  AND instr(folkweave_lower(author), ?)
+  AND (?='' OR stamp>=?) AND (?='' OR stamp<?)
+  AND (?=-1 OR kind=?)
 ORDER BY stamp DESC,post_id DESC,kind DESC,reply_id DESC,position DESC LIMIT ?`,
-		needle, needle, needle, before, cursor[0], cursor[1], cursor[2], cursor[3], cursor[4], PageSize+1)
+		needle, needle, needle, before, cursor[0], cursor[1], cursor[2], cursor[3], cursor[4],
+		strings.ToLower(filter.Author), filter.From, from, filter.Through, through, kind, kind, PageSize+1)
 	if err != nil {
 		return page, err
 	}
@@ -130,11 +180,17 @@ ORDER BY stamp DESC,post_id DESC,kind DESC,reply_id DESC,position DESC LIMIT ?`,
 		}
 		if len(page.Hits) == PageSize {
 			data, _ := json.Marshal(page.Hits[PageSize-1].position)
-			params := url.Values{"q": {q}, "before": {base64.RawURLEncoding.EncodeToString(data)}}
+			params := filter.values()
+			params.Set("before", base64.RawURLEncoding.EncodeToString(data))
 			page.Next = "/search?" + params.Encode()
 			break
 		}
-		hit.Text = searchExcerpt(hit.Text, needle)
+		if needle != "" {
+			hit.Text = searchExcerpt(hit.Text, needle)
+		} else {
+			runes := []rune(hit.Text)
+			hit.Text = string(runes[:min(len(runes), 200)])
+		}
 		page.Hits = append(page.Hits, hit)
 	}
 	return page, rows.Err()
@@ -161,13 +217,21 @@ func searchExcerpt(text, needle string) string {
 }
 
 func (a *App) search(w http.ResponseWriter, r *http.Request) {
-	const invalid = "Enter a search up to 120 characters."
+	const invalid = "Check your search terms and dates."
 	values, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(r.URL.RawQuery) > 2048 || len(values["q"]) > 1 || len(values["before"]) > 1 {
+	if err != nil || len(r.URL.RawQuery) > 4096 {
 		a.render(w, r, http.StatusBadRequest, Page{View: "search", Title: "Search", Error: invalid})
 		return
 	}
-	result, err := a.store.search(r.Context(), values.Get("q"), values.Get("before"))
+	for _, key := range []string{"q", "author", "from", "through", "kind", "before"} {
+		if len(values[key]) > 1 {
+			a.render(w, r, http.StatusBadRequest, Page{View: "search", Title: "Search", Error: invalid})
+			return
+		}
+	}
+	filter := searchFilter{Query: values.Get("q"), Author: values.Get("author"), From: values.Get("from"),
+		Through: values.Get("through"), Kind: values.Get("kind")}
+	result, err := a.store.search(r.Context(), filter, values.Get("before"))
 	if err == ErrInvalid {
 		a.render(w, r, http.StatusBadRequest, Page{View: "search", Title: "Search", Error: invalid})
 		return

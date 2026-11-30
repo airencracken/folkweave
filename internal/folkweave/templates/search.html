@@ -3,12 +3,25 @@
 <form class="panel search-form" role="search" method="get" action="/search">
   <label for="search-query">Search posts, replies, and photo descriptions</label>
   <div class="search-input">
-    <input id="search-query" type="search" name="q" maxlength="120" value="{{.Search.Query}}" required>
-    <button type="submit">Search</button>
+    <input id="search-query" type="search" name="q" maxlength="120" value="{{.Search.Query}}">
   </div>
+  <label for="search-author">Person’s name</label>
+  <input id="search-author" name="author" maxlength="120" value="{{.Search.Author}}">
+  <label for="search-from">From date (UTC)</label>
+  <input id="search-from" type="date" name="from" value="{{.Search.From}}">
+  <label for="search-through">Through date (UTC)</label>
+  <input id="search-through" type="date" name="through" value="{{.Search.Through}}">
+  <label for="search-kind">Content type</label>
+  <select id="search-kind" name="kind">
+    <option value="">All content</option>
+    <option value="post"{{if eq .Search.Kind "post"}} selected{{end}}>Posts</option>
+    <option value="reply"{{if eq .Search.Kind "reply"}} selected{{end}}>Replies</option>
+    <option value="photo"{{if eq .Search.Kind "photo"}} selected{{end}}>Photos</option>
+  </select>
+  <button type="submit">Search</button>
   {{template "error" .}}
 </form>
-{{if .Search.Query}}
+{{if .Search.Active}}
   {{if .Search.Hits}}
   <section class="search-results" aria-labelledby="search-results-heading">
     <h2 id="search-results-heading">Results</h2>
