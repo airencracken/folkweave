@@ -4,6 +4,12 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.12.0
+
+Filter **Search** by author, date range, and content type. You can use the filters with a keyword or on their own. Dates include both endpoints and use UTC.
+
+This release keeps the existing database schema.
+
 ## 0.11.0
 
 - **Catch up** shows a finite batch of posts from your private bookmark,
