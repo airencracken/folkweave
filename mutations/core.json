@@ -2,16 +2,16 @@
   {
     "name": "post detail links keep the originating list anchor",
     "file": "internal/folkweave/reading_position.go",
-    "before": "return readingLink(destination, origin+\"#\"+anchor)",
+    "before": "return readingLink(destination, navigation.Anchor(origin, anchor))",
     "after": "return readingLink(destination, origin)",
     "package": "./internal/folkweave",
     "run": "^TestReadingPositionReturnsToPostLists$"
   },
   {
-    "name": "post returns reject external origins",
+    "name": "post returns reject anchors from a different list",
     "file": "internal/folkweave/reading_position.go",
-    "before": "u.Host != \"\" || u.User != nil || u.Scheme != \"\"",
-    "after": "u.User != nil",
+    "before": "if u.Fragment != \"\" && !anchor.MatchString(u.Fragment) {",
+    "after": "if false && u.Fragment != \"\" && !anchor.MatchString(u.Fragment) {",
     "package": "./internal/folkweave",
     "run": "^TestReadingPositionRejectsUnsafeReturn$"
   },

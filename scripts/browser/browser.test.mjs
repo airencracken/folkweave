@@ -1,5 +1,5 @@
 import { findBrowser, reservePort, spawnServer, stopProcess } from '../browser-runtime.mjs';
-import { act, checkSuiteControls } from '../browser-controls.mjs';
+import { act, assertReadingPosition, checkSuiteControls } from '../browser-controls.mjs';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -93,10 +93,7 @@ for (const javaScriptEnabled of [true, false]) {
       await permalink.click();
       await back.click();
       assert.equal(page.url(), origin + '/#' + postID);
-      assert.ok(await permalink.evaluate(link => {
-        const {top, bottom} = link.getBoundingClientRect();
-        return scrollY > 300 && bottom > 0 && top < innerHeight;
-      }), 'timeline back link returned to the top');
+      await assertReadingPosition(page, '#' + postID + ' .post-date');
     } finally {
       await context.close();
     }
