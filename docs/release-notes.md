@@ -4,6 +4,12 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.12.1
+
+Return from a post to the item you opened from the timeline, Saved, Catch up, Search, Replies, or a member’s profile. The return keeps the list’s filters and page. Works with JavaScript off.
+
+This release uses Comfylib 0.10.0 and keeps the existing database schema.
+
 ## 0.12.0
 
 Filter **Search** by author, date range, and content type. You can use the filters with a keyword or on their own. Dates include both endpoints and use UTC.
