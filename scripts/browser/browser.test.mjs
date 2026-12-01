@@ -70,6 +70,39 @@ test('mascot and plain account controls work on desktop and mobile', async () =>
   }
 });
 
+for (const javaScriptEnabled of [true, false]) {
+  test(`back to the same timeline post with JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, async () => {
+    const context = await browser.newContext({
+      storageState: signedInState, javaScriptEnabled, viewport: {width: 390, height: 420},
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(origin + '/');
+      const post = page.locator('#feed .post').nth(1);
+      const postID = await post.getAttribute('id');
+      const permalink = post.locator('.post-date');
+      await permalink.evaluate(link => link.scrollIntoView({block: 'center'}));
+      const scroll = await page.evaluate(() => scrollY);
+      assert.ok(scroll > 300);
+      await permalink.click();
+      const back = page.getByRole('link', {name: 'Back to the timeline', exact: true});
+      await back.waitFor();
+      await page.goBack();
+      await page.waitForFunction(y => Math.abs(scrollY - y) <= 8, scroll);
+      assert.equal(page.url(), origin + '/');
+      await permalink.click();
+      await back.click();
+      assert.equal(page.url(), origin + '/#' + postID);
+      assert.ok(await permalink.evaluate(link => {
+        const {top, bottom} = link.getBoundingClientRect();
+        return scrollY > 300 && bottom > 0 && top < innerHeight;
+      }), 'timeline back link returned to the top');
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 for (const javascript of [true, false]) for (const width of [320, 390, 768, 1280]) {
   test(`timeline, photo post, reply, and bookmark: JS=${javascript}, width=${width}`, async () => {
     const context = await browser.newContext({ javaScriptEnabled: javascript, viewport: { width, height: 960 }, colorScheme: width === 390 || width === 1280 ? 'dark' : 'light' });
@@ -152,6 +185,13 @@ for (const javascript of [true, false]) {
       const id = new URL(page.url()).hash;
       assert.match(id, /^#reply-\d+$/);
       assert.match(await page.locator(id).innerText(), /I can bring the flask/);
+      await page.getByRole('link', {name: 'Back to search results', exact: true}).click();
+      const returned = new URL(page.url());
+      assert.equal(returned.pathname, '/search');
+      assert.equal(returned.searchParams.get('q'), 'flask');
+      assert.match(returned.hash, /^#result-/);
+      assert.equal(await page.locator(returned.hash).getByRole('link', {name: 'Reply by Jules'}).count(), 1);
+
     } finally {
       await context.close();
     }
@@ -321,7 +361,7 @@ test('rapid reply submits issue one request and display one saved reply', async 
   await act(page.locator('#feed .post').first().locator('.post-footer > a'), 'click');
   await act(page.locator('#reply-body'), 'fill', 'Only once, even when the connection is slow.');
   let requests = 0;
-  await page.route('**/posts/*/replies', async route => { requests++; const response = await route.fetch(); await new Promise(resolve => setTimeout(resolve, 200)); await route.fulfill({ response }); });
+  await page.route(url => /^\/posts\/\d+\/replies$/.test(url.pathname), async route => { requests++; const response = await route.fetch(); await new Promise(resolve => setTimeout(resolve, 200)); await route.fulfill({ response }); });
   await page.locator('.reply-form').evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
   await page.locator('.reply .body-text').filter({ hasText: 'Only once, even when the connection is slow.' }).waitFor();
   assert.equal(requests, 1); assert.equal(await page.locator('.reply .body-text').filter({ hasText: 'Only once, even when the connection is slow.' }).count(), 1);

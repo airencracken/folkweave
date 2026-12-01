@@ -283,7 +283,7 @@ func (a *App) reply(w http.ResponseWriter, r *http.Request) {
 		a.partial(w, r, 200, "discussion", Page{Post: post})
 		return
 	}
-	a.redirect(w, r, fmt.Sprintf("/posts/%d#replies", id))
+	a.redirect(w, r, readingLink(fmt.Sprintf("/posts/%d#replies", id), postReturn(r.URL.Query()).URL))
 }
 func (a *App) photo(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -345,7 +345,7 @@ func (a *App) savePost(w http.ResponseWriter, r *http.Request) {
 		a.partial(w, r, 200, "save-button", Page{Post: post})
 		return
 	}
-	a.redirect(w, r, fmt.Sprintf("/posts/%d", id))
+	a.redirect(w, r, readingLink(fmt.Sprintf("/posts/%d", id), postReturn(r.URL.Query()).URL))
 }
 func (a *App) editForm(w http.ResponseWriter, r *http.Request) {
 	id, err := routeID(r)

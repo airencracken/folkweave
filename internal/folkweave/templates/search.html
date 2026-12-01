@@ -26,8 +26,8 @@
   <section class="search-results" aria-labelledby="search-results-heading">
     <h2 id="search-results-heading">Results</h2>
     {{range .Search.Hits}}
-      <article class="panel">
-        <a href="{{.URL}}">{{.Kind}} by {{.Author}}</a>
+      <article id="{{.Anchor}}" class="panel">
+        <a href="{{.ReadingURL $.ReadingList}}">{{.Kind}} by {{.Author}}</a>
         <p class="body-text">{{.Text}}</p>
       </article>
     {{end}}

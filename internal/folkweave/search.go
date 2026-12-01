@@ -53,6 +53,11 @@ func (h searchHit) Kind() string {
 	}
 }
 
+// Anchor identifies the same result even when newer matches shift its position.
+func (h searchHit) Anchor() string {
+	return fmt.Sprintf("result-%d-%d-%d-%d", h.position[1], h.position[2], h.position[3], h.position[4])
+}
+
 func (h searchHit) URL() string {
 	switch h.position[2] {
 	case replyMatch:
@@ -62,6 +67,13 @@ func (h searchHit) URL() string {
 	default:
 		return (Post{ID: h.position[1]}).URL()
 	}
+}
+
+func (h searchHit) ReadingURL(origin string) string {
+	if h.position[2] == photoMatch {
+		return h.URL()
+	}
+	return listPostLink(h.URL(), origin, h.Anchor())
 }
 
 type searchPage struct {

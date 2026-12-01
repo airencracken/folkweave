@@ -1,5 +1,29 @@
 [
   {
+    "name": "post detail links keep the originating list anchor",
+    "file": "internal/folkweave/reading_position.go",
+    "before": "return readingLink(destination, origin+\"#\"+anchor)",
+    "after": "return readingLink(destination, origin)",
+    "package": "./internal/folkweave",
+    "run": "^TestReadingPositionReturnsToPostLists$"
+  },
+  {
+    "name": "post returns reject external origins",
+    "file": "internal/folkweave/reading_position.go",
+    "before": "u.Host != \"\" || u.User != nil || u.Scheme != \"\"",
+    "after": "u.User != nil",
+    "package": "./internal/folkweave",
+    "run": "^TestReadingPositionRejectsUnsafeReturn$"
+  },
+  {
+    "name": "reply redirects retain the origin alongside the reply anchor",
+    "file": "internal/folkweave/handlers.go",
+    "before": "a.redirect(w, r, readingLink(fmt.Sprintf(\"/posts/%d#replies\", id), postReturn(r.URL.Query()).URL))",
+    "after": "a.redirect(w, r, fmt.Sprintf(\"/posts/%d#replies\", id))",
+    "package": "./internal/folkweave",
+    "run": "^TestReadingPositionSurvivesReply$"
+  },
+  {
     "name": "memory search keeps the chosen content type",
     "file": "internal/folkweave/search.go",
     "before": "AND (?=-1 OR kind=?)",

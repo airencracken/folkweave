@@ -135,7 +135,7 @@ func (a *App) followDiscussion(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	a.redirect(w, r, fmt.Sprintf("/posts/%d#replies", post))
+	a.redirect(w, r, readingLink(fmt.Sprintf("/posts/%d#replies", post), postReturn(r.URL.Query()).URL))
 }
 
 func (a *App) renderDiscussion(w http.ResponseWriter, r *http.Request, status int, page Page) {

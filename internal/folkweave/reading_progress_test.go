@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"slices"
@@ -264,7 +265,7 @@ func TestReadingProgressRoutesAndAdversarialForms(t *testing.T) {
 	}
 	inbox := owner.request(http.MethodGet, "/replies", nil, nil).Body.String()
 	if strings.Contains(inbox, "<script>new reply</script>") || !strings.Contains(inbox, "&lt;script&gt;new reply&lt;/script&gt;") ||
-		!strings.Contains(inbox, fmt.Sprintf(`href="/posts/%d#reply-%d"`, post, reply)) {
+		!strings.Contains(inbox, `href="`+html.EscapeString(listPostLink(inboxReply{ID: reply, PostID: post}.URL(), "/replies", fmt.Sprintf("inbox-reply-%d", reply)))+`"`) {
 		t.Fatal("inbox did not safely render and deep-link its reply")
 	}
 	for _, path := range []string{"/catch-up", "/replies/seen"} {

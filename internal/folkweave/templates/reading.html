@@ -34,7 +34,8 @@
 </div>
 <section class="inbox-list" aria-label="Your reply inbox">
   {{range .Inbox.Replies}}
-  <article class="panel inbox-reply">
+  {{$anchor := printf "inbox-reply-%d" .ID}}
+  <article id="{{$anchor}}" class="panel inbox-reply">
     <div class="reply-heading">
       <div><a class="author" href="/people/{{.AuthorID}}">{{.Author}}</a> replied to {{.PostAuthor}}’s post
         {{if .New}}<strong class="inbox-new">New</strong>{{end}}
@@ -42,7 +43,7 @@
       <time datetime="{{datetime .Created}}">{{date .Created}}</time>
     </div>
     <p class="body-text">{{.Excerpt}}</p>
-    <a href="{{.URL}}">Read reply</a>
+    <a href="{{listPostLink .URL $.ReadingList $anchor}}">Read reply</a>
   </article>
   {{else}}
   <div class="panel empty"><h2>No replies here yet.</h2><p>Follow a conversation from its post to get new replies here.</p></div>
@@ -53,7 +54,7 @@
 
 {{define "discussion-follow"}}
 {{if and .User (ne .User.ID .Post.Author.ID)}}
-<form class="discussion-follow" method="post" action="{{.Post.URL}}/follow">{{template "csrf" .}}
+<form class="discussion-follow" method="post" action="{{readingLink (printf "%s/follow" .Post.URL) .ReadingBack.URL}}">{{template "csrf" .}}
   <input type="hidden" name="follow" value="{{if .FollowingDiscussion}}0{{else}}1{{end}}">
   <button class="secondary" type="submit">{{if .FollowingDiscussion}}Unfollow conversation{{else}}Follow conversation{{end}}</button>
 </form>

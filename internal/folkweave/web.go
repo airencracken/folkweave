@@ -92,6 +92,8 @@ type Page struct {
 	Inbox                                                                     replyInboxPage
 	FollowingDiscussion                                                       bool
 	Post                                                                      Post
+	ReadingList                                                               string
+	ReadingBack                                                               readingBack
 	Photo                                                                     photoView
 	Search                                                                    searchPage
 	People                                                                    []User
@@ -137,6 +139,8 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	functions := template.FuncMap{"themePicker": ui.ThemePicker, "photoLimit": func() string { return ui.Size(MaxPhotoBytes) }, "photoBytes": func() int64 { return MaxPhotoBytes }, "photoCount": func() int { return MaxPhotos }, "photoNumber": func(index int) int { return index + 1 }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "linkify": linkify, "canEdit": func(u *User, p Post) bool { return u != nil && u.ID == p.Author.ID && p.Repost == nil }, "canDelete": func(u *User, id int64) bool { return u != nil && (u.Owner() || u.ID == id) }}
 	functions["photoGallery"] = func(id int64, photos []Photo) photoGallery { return photoGallery{PostID: id, Photos: photos} }
 	functions["photoViewURL"] = photoViewURL
+	functions["readingLink"] = readingLink
+	functions["listPostLink"] = listPostLink
 	functions["postContext"] = func(root Page, post Post) Page { root.Post = post; return root }
 	t, err := template.New("pages").Funcs(suiteFuncs).Funcs(functions).Funcs(displaytime.New("UTC").Funcs()).ParseFS(assets, "templates/*.html")
 	if err != nil {
@@ -371,6 +375,16 @@ func (a *App) page(r *http.Request, p Page) Page {
 	}
 	p.User = state(r).User
 	p.ReadOnly = a.readOnly
+	switch p.View {
+	case "timeline", "person", "catch-up", "reply-inbox", "search":
+		if list, ok := readingList(r.URL.RequestURI()); ok {
+			p.ReadingList = list.URL
+		} else if p.View == "timeline" {
+			p.ReadingList = "/" // Composer responses can also contain timeline cards.
+		}
+	case "post", "":
+		p.ReadingBack = postReturn(r.URL.Query())
+	}
 	p.Overview.Timezone = preferredTimezone(r)
 	p.TimezoneControl = timezoneControl(r, p.TimezoneInput, p.TimezoneError, p.TimezoneNotice)
 	p.CSRF = state(r).CSRF

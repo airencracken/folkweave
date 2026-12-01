@@ -2,6 +2,7 @@ package folkweave
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"strings"
@@ -97,7 +98,7 @@ func TestSearchRoutesAndLiveContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{post.URL() + `">Post by Owner`, fmt.Sprintf(`%s#reply-%d">Reply by Reader`, post.URL(), reply), photoViewURL(id, post.Photos[0].ID) + `">Photo description by Owner`, "Réunion &lt;script&gt; 100%"} {
+	for _, expected := range []string{html.EscapeString(listPostLink(post.URL(), path, fmt.Sprintf("result-%d-0-0-0", id))) + `">Post by Owner`, html.EscapeString(listPostLink(fmt.Sprintf("%s#reply-%d", post.URL(), reply), path, fmt.Sprintf("result-%d-1-%d-0", id, reply))) + `">Reply by Reader`, photoViewURL(id, post.Photos[0].ID) + `">Photo description by Owner`, "Réunion &lt;script&gt; 100%"} {
 		if w.Code != 200 || !strings.Contains(body, expected) {
 			t.Fatalf("search missing %q (%d)", expected, w.Code)
 		}
