@@ -4,6 +4,14 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.13.0
+
+Owners can pin posts to the timeline so useful information stays near the top. Existing audience rules still apply to pinned posts.
+
+Optional ComfySSO sign-in can link an existing Folkweave account through the browser. This release uses Comfylib 0.11.0.
+
+Back up the stopped data directory before upgrading. Schema 5 adds timeline pins.
+
 ## 0.12.1
 
 Return from a post to the item you opened from the timeline, Saved, Catch up, Search, Replies, or a member’s profile. The return keeps the list’s filters and page. Works with JavaScript off.
