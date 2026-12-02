@@ -68,6 +68,7 @@ before you invite anyone.
 - Search posts, replies, and photo descriptions by keyword, author, date
   range, or kind. Date filters include both endpoints and use UTC.
 - Reply, save posts for later, and edit or remove their own words.
+- See important posts at the top of the timeline when an owner pins them.
 - Open **Catch up** to read from a private bookmark, oldest first. Use
   **Mark caught up** to move the bookmark.
 - Open **Replies** for responses to their posts and new replies in

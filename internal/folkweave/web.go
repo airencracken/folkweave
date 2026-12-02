@@ -77,6 +77,8 @@ func state(r *http.Request) requestState {
 }
 
 type Page struct {
+	Pins                                                                      []pinnedPost
+	PostPinned                                                                bool
 	FactorEnabled                                                             bool
 	FactorContent                                                             template.HTML
 	TimezoneControl                                                           displaytime.Preference
@@ -192,6 +194,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("POST /posts/{id}/edit", a.private(a.editPost))
 	mux.HandleFunc("POST /posts/{id}/delete", a.private(a.deletePost))
 	mux.HandleFunc("POST /posts/{id}/save", a.private(a.savePost))
+	mux.HandleFunc("POST /posts/{id}/pin", a.owner(a.pinPost))
 	mux.HandleFunc("POST /posts/{id}/replies", a.private(a.reply))
 	mux.HandleFunc("POST /posts/{id}/follow", a.private(a.followDiscussion))
 	mux.HandleFunc("POST /posts/{id}/repost", a.private(a.repost(false)))

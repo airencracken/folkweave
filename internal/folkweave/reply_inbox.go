@@ -139,6 +139,12 @@ func (a *App) followDiscussion(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) renderDiscussion(w http.ResponseWriter, r *http.Request, status int, page Page) {
+	if user := state(r).User; user != nil && user.Role == "owner" {
+		if err := a.store.db.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM pinned_posts WHERE post_id=?)", page.Post.ID).Scan(&page.PostPinned); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
 	if user := state(r).User; user != nil && user.ID != page.Post.Author.ID {
 		following, err := a.store.followsDiscussion(r.Context(), user.ID, page.Post.ID)
 		if err != nil {

@@ -1,5 +1,13 @@
 [
   {
+    "name": "only owners can pin a timeline post",
+    "file": "internal/folkweave/pins.go",
+    "before": "requireUser(ctx, tx, actor, true)",
+    "after": "requireUser(ctx, tx, actor, false)",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelinePinLimitAndDeletion$"
+  },
+  {
     "name": "post detail links keep the originating list anchor",
     "file": "internal/folkweave/reading_position.go",
     "before": "return readingLink(destination, navigation.Anchor(origin, anchor))",

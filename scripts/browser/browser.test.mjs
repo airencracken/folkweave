@@ -25,6 +25,27 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); await stopProcess(server); });
 
+test('owners can pin a post without JavaScript', async () => {
+  const context = await browser.newContext({ storageState: signedInState, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    const post = await page.locator('a.post-date').first().getAttribute('href');
+    await page.goto(new URL(post, origin).href);
+    await page.getByRole('button', { name: 'Pin to timeline', exact: true }).click();
+    await page.getByRole('button', { name: 'Unpin from timeline', exact: true }).waitFor();
+    await page.goto(origin);
+    const pins = page.getByRole('region', { name: 'Pinned posts' });
+    await pins.getByRole('link').click();
+    await page.getByRole('button', { name: 'Unpin from timeline', exact: true }).click();
+    await page.getByRole('button', { name: 'Pin to timeline', exact: true }).waitFor();
+    await page.goto(origin);
+    assert.equal(await pins.count(), 0);
+  } finally {
+    await context.close();
+  }
+});
+
 async function signIn(page) {
   await page.goto(origin + '/login');
   await act(page.getByLabel('Username', { exact: true }), 'fill', 'demo');

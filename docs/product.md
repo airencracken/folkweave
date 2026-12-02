@@ -28,6 +28,8 @@ Saved posts are personal. Profiles show who is speaking. Owners can close
 invitations, suspend members, and remove posts and replies. Authors can edit
 their posts and delete them from the **More** menu. Authors can also remove
 their own replies. Suspending a member ends their sessions.
+Owners can pin up to five posts at the top of the timeline. Deleting a post
+also removes its pin.
 
 Catch up shows posts after a member’s bookmark, oldest first. A visit has a
 fixed endpoint, and members can save their place after each page. Opening a

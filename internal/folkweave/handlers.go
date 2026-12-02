@@ -116,21 +116,31 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) timeline(w http.ResponseWriter, r *http.Request) {
-	saved := r.URL.Path == "/saved"
-	feed, err := a.store.Posts(r.Context(), state(r).viewerID(), r.URL.Query().Get("before"), saved, 0)
+	p, err := a.timelineContent(r, r.URL.Path == "/saved", r.URL.Query().Get("before"))
 	if err != nil {
 		a.fail(w, r, err)
 		return
-	}
-	p := Page{View: "timeline", Title: "Timeline", Feed: feed, Saved: saved}
-	if saved {
-		p.Title = "Saved posts"
 	}
 	if r.Header.Get("HX-Request") == "true" {
 		a.partial(w, r, 200, "feed", p)
 	} else {
 		a.render(w, r, 200, p)
 	}
+}
+
+func (a *App) timelineContent(r *http.Request, saved bool, before string) (Page, error) {
+	feed, err := a.store.Posts(r.Context(), state(r).viewerID(), before, saved, 0)
+	if err != nil {
+		return Page{}, err
+	}
+	p := Page{View: "timeline", Title: "Timeline", Feed: feed, Saved: saved}
+	if saved {
+		p.Title = "Saved posts"
+	}
+	if !saved && before == "" {
+		p.Pins, err = a.store.pinnedPosts(r.Context())
+	}
+	return p, err
 }
 func (a *App) updates(w http.ResponseWriter, r *http.Request) {
 	after, err := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
@@ -212,12 +222,13 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 		a.redirect(w, r, "/")
 		return
 	}
-	feed, err := a.store.Posts(r.Context(), state(r).User.ID, "", false, 0)
+	p, err := a.timelineContent(r, false, "")
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	p := a.page(r, Page{Feed: feed, OOB: true})
+	p.OOB = true
+	p = a.page(r, p)
 	w.Header().Set("HX-Trigger", "folkweave:posted")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(201)
@@ -229,12 +240,13 @@ func (a *App) postError(w http.ResponseWriter, r *http.Request, body, key, messa
 		a.formError(w, r, 422, message)
 		return
 	}
-	feed, err := a.store.Posts(r.Context(), state(r).User.ID, "", false, 0)
+	p, err := a.timelineContent(r, false, "")
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	a.render(w, r, 422, Page{View: "timeline", Title: "Timeline", Body: body, Submission: key, Error: message + " Please reselect any photos.", Feed: feed})
+	p.Body, p.Submission, p.Error = body, key, message+" Please reselect any photos."
+	a.render(w, r, 422, p)
 }
 func (a *App) post(w http.ResponseWriter, r *http.Request) {
 	id, err := routeID(r)

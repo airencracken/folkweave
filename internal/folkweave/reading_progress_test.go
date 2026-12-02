@@ -320,6 +320,7 @@ func TestReadingProgressMigrationRollsBackAndKeepsData(t *testing.T) {
 	if _, err := s.db.Exec(`
 DROP TABLE reader_progress;
 DROP TABLE discussion_follows;
+DROP TABLE pinned_posts;
 DROP TABLE schema_version;
 CREATE TABLE schema_version(version INTEGER NOT NULL CHECK(version=3));
 INSERT INTO schema_version VALUES(3);

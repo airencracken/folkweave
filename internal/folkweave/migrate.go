@@ -9,13 +9,16 @@ import (
 	"github.com/airencracken/comfylib/twofactor"
 )
 
-const schemaVersion = 4
+const schemaVersion = 5
 
 //go:embed schema_v2.sql
 var schemaV2 string
 
 //go:embed schema_v4.sql
 var schemaV4 string
+
+//go:embed schema_v5.sql
+var schemaV5 string
 
 func initializeSchema(ctx context.Context, db *sql.DB) error {
 	tx, err := db.BeginTx(ctx, nil)
@@ -65,6 +68,11 @@ INSERT INTO schema_version VALUES(3);`); err != nil {
 	}
 	if version < 4 {
 		if _, err := tx.ExecContext(ctx, schemaV4); err != nil {
+			return err
+		}
+	}
+	if version < 5 {
+		if _, err := tx.ExecContext(ctx, schemaV5); err != nil {
 			return err
 		}
 	}
