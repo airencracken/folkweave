@@ -4,6 +4,12 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.14.0
+
+Owners can choose how long an invitation lasts. The default is seven days. Leave the expiry blank or enter zero to keep the invitation available until it is used or revoked. Existing links keep their original expiry.
+
+This release uses Comfylib 0.12.0.
+
 ## 0.13.0
 
 Owners can pin posts to the timeline so useful information stays near the top. Existing audience rules still apply to pinned posts.

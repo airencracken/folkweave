@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/airencracken/comfylib/analytics"
+	"github.com/airencracken/comfylib/invitation"
 	passwords "github.com/airencracken/comfylib/password"
 	"github.com/airencracken/comfylib/token"
 	"github.com/airencracken/comfylib/ui"
@@ -501,7 +502,15 @@ func (a *App) invite(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, ErrInvalid)
 		return
 	}
-	secret, err := a.store.NewInvitation(r.Context(), state(r).User.ID, uses)
+	days := invitation.DefaultLifetimeDays
+	if r.PostForm.Has("expires_days") {
+		days, err = invitation.ParseLifetimeDays(r.PostForm.Get("expires_days"), 0, invitation.MaxLifetimeDays)
+		if err != nil {
+			a.render(w, r, http.StatusUnprocessableEntity, Page{View: "invitations", Title: "Invitations", Error: "Enter an expiry from 0 to 3650 days."})
+			return
+		}
+	}
+	secret, err := a.store.newInvitation(r.Context(), state(r).User.ID, uses, days)
 	if err != nil {
 		a.fail(w, r, err)
 		return

@@ -271,8 +271,8 @@ func TestOwnerRoutesAndSessionRevocation(t *testing.T) {
 func TestInvitationJoinAndOneTimeLinkDisclosure(t *testing.T) {
 	s, a, c := webFixture(t)
 	c.signIn(t, "owner")
-	w := c.form(t, "/invitations", url.Values{"uses": {"1"}}, false)
-	if w.Code != 201 {
+	w := c.form(t, "/invitations", url.Values{"uses": {"1"}, "expires_days": {"0"}}, false)
+	if w.Code != 201 || !strings.Contains(w.Body.String(), "no expiry") {
 		t.Fatal(w.Code)
 	}
 	pattern := regexp.MustCompile(`/join\?invite=([a-f0-9]{64})`)
@@ -291,10 +291,9 @@ func TestInvitationJoinAndOneTimeLinkDisclosure(t *testing.T) {
 	if w.Code != 303 || guest.cookies[a.cookieName("session")] == nil {
 		t.Fatal("join failed", w.Code, w.Body.String())
 	}
-	var uses int
-	s.db.QueryRow("SELECT uses FROM invitations WHERE token_hash=?", token.Hash(secret)).Scan(&uses)
-	if uses != 1 {
-		t.Fatal("invitation not consumed")
+	var uses, expires int
+	if err := s.db.QueryRow("SELECT uses, expires_at FROM invitations WHERE token_hash=?", token.Hash(secret)).Scan(&uses, &expires); err != nil || uses != 1 || expires != -1 {
+		t.Fatalf("non-expiring invitation was not consumed: %d, %d, %v", uses, expires, err)
 	}
 }
 

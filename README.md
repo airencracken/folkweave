@@ -8,7 +8,7 @@ Folkweave is a small, self-hosted Comfyware app for friends, family, or any
 group who choose each other. Each installation has its own accounts and
 invite-only membership. Members can see everything the group has posted.
 
-Current release: **[0.13.0](https://github.com/airencracken/folkweave/releases/tag/v0.13.0)**. [What's new](docs/release-notes.md)
+Current release: **[0.14.0](https://github.com/airencracken/folkweave/releases/tag/v0.14.0)**. [What's new](docs/release-notes.md)
 
 <br clear="right">
 
@@ -96,7 +96,9 @@ the scope.
 Owners see **Admin** in the main navigation. It holds three pages:
 
 - **Settings**: the group's name, description, site colors, and backup status.
-- **Invitations**: create links that admit 1 to 50 people for seven days. Each
+- **Invitations**: create links that admit 1 to 50 people. Choose an expiry in
+  days, with seven days as the default. Leave it blank or enter zero for no
+  expiry. Each
   link is shown once.
 - **Metrics**: health totals for the installation.
 

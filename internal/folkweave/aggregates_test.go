@@ -189,6 +189,9 @@ func TestOpenInvitationMetricCountsOnlyRedeemableInvitations(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := s.newInvitation(testContext, 1, 2, 0); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.db.Exec("UPDATE invitations SET revoked=1 WHERE id=1; UPDATE invitations SET expires_at=1 WHERE id=2"); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +200,7 @@ func TestOpenInvitationMetricCountsOnlyRedeemableInvitations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range metrics {
-		if m.Label == "Open invitations" && m.Value != 1 {
+		if m.Label == "Open invitations" && m.Value != 2 {
 			t.Fatal("open invitations", m.Value)
 		}
 	}

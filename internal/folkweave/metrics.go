@@ -20,7 +20,7 @@ func (s *Store) Metrics(ctx context.Context, now time.Time) ([]admin.Metric, err
 	return admin.Collect(ctx, s.db, []admin.Query{
 		{Label: "Members", SQL: "SELECT count(*) FROM users WHERE disabled=0", Detail: "", Bytes: false},
 		{Label: "Suspended members", SQL: "SELECT count(*) FROM users WHERE disabled=1", Detail: "", Bytes: false},
-		{Label: "Open invitations", SQL: "SELECT count(*) FROM invitations WHERE revoked=0 AND expires_at>? AND uses<max_uses", Detail: "", Bytes: false, Args: []any{now.UnixMilli()}},
+		{Label: "Open invitations", SQL: "SELECT count(*) FROM invitations WHERE revoked=0 AND (expires_at=-1 OR expires_at>?) AND uses<max_uses", Detail: "", Bytes: false, Args: []any{now.UnixMilli()}},
 		{Label: "Posts", SQL: "SELECT count(*) FROM posts", Detail: "", Bytes: false},
 		{Label: "Replies", SQL: "SELECT count(*) FROM replies", Detail: "", Bytes: false},
 		{Label: "Photos", SQL: "SELECT count(*) FROM photos", Detail: "", Bytes: false},

@@ -71,7 +71,11 @@ type Invitation struct {
 }
 
 func (i Invitation) Status() string {
-	return (invitation.State{Revoked: i.Revoked, ExpiresAt: &i.Expires, MaxUses: i.MaxUses, Uses: i.Uses}).Status(time.Now()).Label()
+	state := invitation.State{Revoked: i.Revoked, MaxUses: i.MaxUses, Uses: i.Uses}
+	if !i.Expires.IsZero() {
+		state.ExpiresAt = &i.Expires
+	}
+	return state.Status(time.Now()).Label()
 }
 
 func Open(dataDir string) (*Store, error) {
@@ -243,7 +247,11 @@ func requireUser(ctx context.Context, tx *sql.Tx, id int64, owner bool) error {
 	return err
 }
 func (s *Store) NewInvitation(ctx context.Context, creator int64, uses int) (string, error) {
-	if uses < 1 || uses > 50 {
+	return s.newInvitation(ctx, creator, uses, invitation.DefaultLifetimeDays)
+}
+
+func (s *Store) newInvitation(ctx context.Context, creator int64, uses, days int) (string, error) {
+	if uses < 1 || uses > 50 || days < 0 || days > invitation.MaxLifetimeDays {
 		return "", ErrInvalid
 	}
 	secret, hash := token.New()
@@ -255,7 +263,12 @@ func (s *Store) NewInvitation(ctx context.Context, creator int64, uses int) (str
 	if err = requireUser(ctx, tx, creator, true); err != nil {
 		return "", err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO invitations(token_hash,creator_id,expires_at,max_uses) VALUES(?,?,?,?)", hash, creator, time.Now().Add(7*24*time.Hour).UnixMilli(), uses)
+	// Reserve -1 for no expiry while keeping existing integer timestamps intact.
+	expires := int64(-1)
+	if deadline := invitation.ExpiresAt(time.Now(), days); deadline != nil {
+		expires = deadline.UnixMilli()
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO invitations(token_hash,creator_id,expires_at,max_uses) VALUES(?,?,?,?)", hash, creator, expires, uses)
 	if err != nil {
 		return "", err
 	}
@@ -274,7 +287,9 @@ func (s *Store) Invitations(ctx context.Context) ([]Invitation, error) {
 		if err = rows.Scan(&i.ID, &stamp, &i.MaxUses, &i.Uses, &i.Revoked); err != nil {
 			return nil, err
 		}
-		i.Expires = time.UnixMilli(stamp)
+		if stamp != -1 {
+			i.Expires = time.UnixMilli(stamp)
+		}
 		out = append(out, i)
 	}
 	return out, rows.Err()
@@ -311,7 +326,7 @@ func (s *Store) Register(ctx context.Context, username, hash, name, secret strin
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, "UPDATE invitations SET uses=uses+1 WHERE token_hash=? AND revoked=0 AND expires_at>? AND uses<max_uses", token.Hash(secret), time.Now().UnixMilli())
+	res, err := tx.ExecContext(ctx, "UPDATE invitations SET uses=uses+1 WHERE token_hash=? AND revoked=0 AND (expires_at=-1 OR expires_at>?) AND uses<max_uses", token.Hash(secret), time.Now().UnixMilli())
 	if err != nil {
 		return 0, err
 	}
