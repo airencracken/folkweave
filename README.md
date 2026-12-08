@@ -8,7 +8,7 @@ Folkweave is a small, self-hosted Comfyware app for friends, family, or any
 group who choose each other. Each installation has its own accounts and
 invite-only membership. Members can see everything the group has posted.
 
-Current release: **[0.14.0](https://github.com/airencracken/folkweave/releases/tag/v0.14.0)**. [What's new](docs/release-notes.md)
+Current release: **[0.15.0](https://github.com/airencracken/folkweave/releases/tag/v0.15.0)**. [What's new](docs/release-notes.md)
 
 <br clear="right">
 
@@ -71,8 +71,13 @@ before you invite anyone.
 - See important posts at the top of the timeline when an owner pins them.
 - Open **Catch up** to read from a private bookmark, oldest first. Use
   **Mark caught up** to move the bookmark.
+- From Catch up, open **On this day** to revisit original posts and photos
+  from the same date in earlier years, in your chosen timezone.
 - Open **Replies** for responses to their posts and new replies in
-  conversations they follow. **Mark replies seen** clears the new labels.
+  conversations they follow. **New replies** shows only replies they have yet
+  to mark seen. **Mark replies seen** clears the new labels.
+- Use **Search saved posts** on your Saved page to find a post, reply or photo
+  description in a discussion you saved. The search uses your own saved list.
 - Repost another member’s post or reply to the timeline, with credit and a link
   to the original.
 - Pick a display timezone under **Account**, in **Times and dates**.

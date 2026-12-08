@@ -167,6 +167,43 @@ func TestReplyInboxOwnPostsFollowsAndSeenState(t *testing.T) {
 	}
 }
 
+func TestNewReplyFilterKeepsPageAndMarkThroughPrivate(t *testing.T) {
+	s, _, owner := webFixture(t)
+	owner.signIn(t, "owner")
+	friend := testMember(t, s, "friend")
+	post := readingPost(t, s, 1, "Inbox with previous replies")
+	old := readingReply(t, s, friend, post, "Already seen reply")
+	if err := s.markReadingProgress(t.Context(), 1, old, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	var latest int64
+	for i := range PageSize + 1 {
+		latest = readingReply(t, s, friend, post, fmt.Sprintf("Unseen reply %d", i))
+	}
+	if reply := owner.request(http.MethodGet, "/replies?new=1", nil, nil); reply.Code != http.StatusOK ||
+		strings.Contains(reply.Body.String(), "Already seen reply") || !strings.Contains(reply.Body.String(), "&amp;new=1") ||
+		!strings.Contains(reply.Body.String(), `href="/replies?new=1" aria-current="page"`) {
+		t.Fatalf("incorrect new replies page: %d", reply.Code)
+	}
+	if bad := owner.form(t, "/replies/seen", url.Values{"through": {strconv.FormatInt(latest, 10)}, "new": {"1", "1"}}, false); bad.Code != http.StatusBadRequest {
+		t.Fatalf("ambiguous reply filter returned %d", bad.Code)
+	}
+	readingReply(t, s, friend, post, "While the inbox was open")
+	outcome := owner.form(t, "/replies/seen", url.Values{"through": {strconv.FormatInt(latest, 10)}, "new": {"1"}}, false)
+	if outcome.Code != http.StatusSeeOther || outcome.Header().Get("Location") != "/replies?new=1" {
+		t.Fatalf("marking seen lost its inbox filter: %d %q", outcome.Code, outcome.Header().Get("Location"))
+	}
+	reply := owner.request(http.MethodGet, "/replies?new=1", nil, nil)
+	if !strings.Contains(reply.Body.String(), "While the inbox was open") || strings.Contains(reply.Body.String(), "Unseen reply") {
+		t.Fatal("marking seen included arrivals after the displayed snapshot")
+	}
+	for _, raw := range []string{"new=", "new=0", "new=%3Cscript%3E", "new=1&new=1"} {
+		if result := owner.request(http.MethodGet, "/replies?"+raw, nil, nil); result.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("ambiguous or invalid filter %q returned %d", raw, result.Code)
+		}
+	}
+}
+
 func TestCatchUpBookmarkSubmissionKeepsItsSnapshot(t *testing.T) {
 	s, _, owner := webFixture(t)
 	for i := range PageSize + 1 {
@@ -224,7 +261,7 @@ func TestReplyInboxPagesRemainStableDuringNewReplies(t *testing.T) {
 
 func testInbox(t *testing.T, s *Store, reader, before int64, want ...int64) replyInboxPage {
 	t.Helper()
-	page, err := s.replyInbox(t.Context(), reader, before)
+	page, err := s.replyInbox(t.Context(), reader, before, false)
 	var got []int64
 	for _, reply := range page.Replies {
 		got = append(got, reply.ID)

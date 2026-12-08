@@ -4,6 +4,12 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.15.0
+
+Open On this day to see posts and photos from the same calendar date in previous years.
+
+Search your saved discussions by text, author, date, and content type, and filter the reply inbox to new activity.
+
 ## 0.14.0
 
 Owners can choose how long an invitation lasts. The default is seven days. Leave the expiry blank or enter zero to keep the invitation available until it is used or revoked. Existing links keep their original expiry.

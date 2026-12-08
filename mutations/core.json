@@ -1,5 +1,29 @@
 [
   {
+    "name": "On this day excludes the selected year",
+    "file": "internal/folkweave/anniversaries.go",
+    "before": "year < day.Year()",
+    "after": "year <= day.Year()",
+    "package": "./internal/folkweave",
+    "run": "^TestOnThisDayUsesLocalDatesAndPrivateTimeline$"
+  },
+  {
+    "name": "saved search uses the signed-in reader's saved list",
+    "file": "internal/folkweave/search.go",
+    "before": "FROM saved WHERE user_id=? AND post_id=p.id",
+    "after": "FROM saved WHERE user_id>=? AND post_id=p.id",
+    "package": "./internal/folkweave",
+    "run": "^TestSavedSearchUsesTheReadersOwnDiscussions$"
+  },
+  {
+    "name": "new inbox excludes seen replies",
+    "file": "internal/folkweave/reply_inbox.go",
+    "before": "AND (NOT ? OR r.id>progress.seen)",
+    "after": "AND (NOT ? OR r.id<=progress.seen)",
+    "package": "./internal/folkweave",
+    "run": "^TestNewReplyFilterKeepsPageAndMarkThroughPrivate$"
+  },
+  {
     "name": "only owners can pin a timeline post",
     "file": "internal/folkweave/pins.go",
     "before": "requireUser(ctx, tx, actor, true)",

@@ -111,7 +111,7 @@ func TestSearchRoutesAndLiveContent(t *testing.T) {
 			t.Fatalf("invalid search %q returned %d", bad, w.Code)
 		}
 	}
-	result, err := s.search(t.Context(), searchFilter{Query: "%"}, "")
+	result, err := s.search(t.Context(), 0, searchFilter{Query: "%"}, "")
 	if err != nil || len(result.Hits) != 1 || result.Hits[0].Kind() != "Post" {
 		t.Fatalf("percent should be literal: %+v, %v", result, err)
 	}
@@ -121,14 +121,14 @@ func TestSearchRoutesAndLiveContent(t *testing.T) {
 	if err := s.DeleteContent(t.Context(), member, reply, true); err != nil {
 		t.Fatal(err)
 	}
-	result, err = s.search(t.Context(), searchFilter{Query: "réunion"}, "")
+	result, err = s.search(t.Context(), 0, searchFilter{Query: "réunion"}, "")
 	if err != nil || len(result.Hits) != 1 || result.Hits[0].Kind() != "Photo description" {
 		t.Fatalf("search kept stale text: %+v, %v", result, err)
 	}
 	if err := s.DeleteContent(t.Context(), 1, id, false); err != nil {
 		t.Fatal(err)
 	}
-	result, err = s.search(t.Context(), searchFilter{Query: "réunion"}, "")
+	result, err = s.search(t.Context(), 0, searchFilter{Query: "réunion"}, "")
 	if err != nil || len(result.Hits) != 0 {
 		t.Fatalf("deleted content appears in search: %+v, %v", result, err)
 	}
@@ -153,7 +153,7 @@ func TestSearchPaginationWithTiedPostsAndReplies(t *testing.T) {
 	seen := make(map[string]bool)
 	var before string
 	for range 3 {
-		page, err := s.search(t.Context(), searchFilter{Query: "shared word"}, before)
+		page, err := s.search(t.Context(), 0, searchFilter{Query: "shared word"}, before)
 		if err != nil || len(page.Hits) > PageSize {
 			t.Fatalf("invalid page: %+v, %v", page, err)
 		}
@@ -177,7 +177,7 @@ func TestSearchPaginationWithTiedPostsAndReplies(t *testing.T) {
 	}
 
 	filter := searchFilter{Author: "Owner", From: "1970-01-01", Through: "1970-01-01", Kind: "reply"}
-	page, err := s.search(t.Context(), filter, "")
+	page, err := s.search(t.Context(), 0, filter, "")
 	if err != nil || len(page.Hits) != PageSize {
 		t.Fatal("unexpected filtered page", len(page.Hits), err)
 	}
@@ -190,7 +190,7 @@ func TestSearchPaginationWithTiedPostsAndReplies(t *testing.T) {
 			t.Errorf("the next page lost filter %q: %s", key, page.Next)
 		}
 	}
-	page, err = s.search(t.Context(), filter, next.Query().Get("before"))
+	page, err = s.search(t.Context(), 0, filter, next.Query().Get("before"))
 	if err != nil || len(page.Hits) != 3 || page.Next != "" {
 		t.Fatal("unexpected last page of filtered results", page, err)
 	}

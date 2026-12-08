@@ -31,6 +31,8 @@ func readingList(raw string) (readingBack, bool) {
 		label = "Back to the timeline"
 	case "/saved":
 		label = "Back to saved posts"
+	case "/on-this-day":
+		label = "Back to On this day"
 	case "/catch-up":
 		label = "Back to Catch up"
 	case "/replies":

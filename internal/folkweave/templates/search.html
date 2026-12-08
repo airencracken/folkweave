@@ -5,6 +5,7 @@
   <div class="search-input">
     <input id="search-query" type="search" name="q" maxlength="120" value="{{.Search.Query}}">
   </div>
+  {{if .User}}<label class="search-scope"><input type="checkbox" name="scope" value="saved"{{if .Search.Saved}} checked{{end}}> Only in my saved discussions</label>{{end}}
   <label for="search-author">Person’s name</label>
   <input id="search-author" name="author" maxlength="120" value="{{.Search.Author}}">
   <label for="search-from">From date (UTC)</label>
@@ -33,6 +34,6 @@
     {{end}}
   </section>
   {{with .Search.Next}}<a class="button secondary" href="{{.}}">More results</a>{{end}}
-  {{else}}<p>No results found.</p>{{end}}
+  {{else}}<p>{{if .Search.Saved}}No results in your saved discussions.{{else}}No results found.{{end}}</p>{{end}}
 {{end}}
 {{end}}

@@ -128,6 +128,8 @@ details p { margin-top: 10px; }
 .reading-actions button, .discussion-follow button { margin-top: 0; }
 .discussion-follow { margin-bottom: 18px; }
 .inbox-list { display: grid; gap: 16px; }
+.inbox-filter { display: flex; flex-wrap: wrap; justify-content: start; gap: .5rem; }
+.inbox-filter a[aria-current="page"] { box-shadow: inset 0 -2px var(--comfy-accent); font-weight: 700; }
 .inbox-reply { margin-bottom: 0; }
 .inbox-reply .body-text { margin: 0 0 10px; }
 .inbox-reply time { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
@@ -206,6 +208,7 @@ details p { margin-top: 10px; }
 .photo-viewer img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
 .photo-viewer figcaption { margin-top: .75rem; overflow-wrap: anywhere; }
 .search-form label { margin-top: 0; }
+.search-form .search-scope { display: flex; align-items: center; gap: .5rem; }
 .search-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .search-results .panel { padding-block: 1rem; }
 .search-results .body-text { margin: .4rem 0 0; }

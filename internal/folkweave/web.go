@@ -90,6 +90,7 @@ type Page struct {
 	User                                                                      *User
 	CSRF                                                                      string
 	Feed                                                                      PostPage
+	Anniversary                                                               string
 	CatchUp                                                                   catchUpPage
 	Inbox                                                                     replyInboxPage
 	FollowingDiscussion                                                       bool
@@ -182,6 +183,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("POST /logout", a.private(a.logout))
 	mux.HandleFunc("GET /{$}", a.private(a.timeline))
 	mux.HandleFunc("GET /saved", a.private(a.timeline))
+	mux.HandleFunc("GET /on-this-day", a.private(a.onThisDay))
 	mux.HandleFunc("GET /catch-up", a.private(a.catchUp))
 	mux.HandleFunc("POST /catch-up", a.private(a.markReadingProgress))
 	mux.HandleFunc("GET /replies", a.private(a.replyInbox))
@@ -379,7 +381,7 @@ func (a *App) page(r *http.Request, p Page) Page {
 	p.User = state(r).User
 	p.ReadOnly = a.readOnly
 	switch p.View {
-	case "timeline", "person", "catch-up", "reply-inbox", "search":
+	case "timeline", "person", "catch-up", "reply-inbox", "search", "on-this-day":
 		if list, ok := readingList(r.URL.RequestURI()); ok {
 			p.ReadingList = list.URL
 		} else if p.View == "timeline" {

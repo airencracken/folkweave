@@ -138,6 +138,14 @@ func (a *App) markReadingProgress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	posts := r.URL.Path == "/catch-up"
+	var onlyNew bool
+	if !posts {
+		onlyNew, err = replyInboxFilter(r.PostForm)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
 	snapshot, err := readPosition(r.PostForm, "snapshot", false)
 	if err != nil {
 		a.fail(w, r, err)
@@ -154,6 +162,10 @@ func (a *App) markReadingProgress(w http.ResponseWriter, r *http.Request) {
 			target = catchUpURL(through, snapshot)
 		}
 		a.redirect(w, r, target)
+		return
+	}
+	if onlyNew {
+		a.redirect(w, r, "/replies?new=1")
 		return
 	}
 	a.redirect(w, r, "/replies")

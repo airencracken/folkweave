@@ -2,7 +2,7 @@
 <div class="page-heading"><div>
   <h1>Catch up</h1>
   <p>Read from your bookmark, oldest first. Mark your place when you’re ready.</p>
-</div></div>
+</div><a href="/on-this-day">On this day</a></div>
 <section aria-label="Posts since your bookmark">
   {{range .CatchUp.Posts}}{{template "article" (postContext $ .)}}{{else}}
   <div class="panel empty"><h2>You’re caught up.</h2><p>New posts will be here next time.</p></div>
@@ -20,6 +20,16 @@
 </section>
 {{end}}
 
+{{define "anniversary-page"}}
+<div class="page-heading"><div><h1>On this day</h1><p>Posts from {{.Anniversary}} in earlier years.</p></div><a href="/catch-up">Catch up</a></div>
+<section aria-label="Posts from previous years">
+  {{range .Feed.Posts}}{{template "article" (postContext $ .)}}{{else}}
+  <p class="panel empty">There are no posts from this date in earlier years.</p>
+  {{end}}
+  {{with .Feed.Next}}<div class="pagination"><a class="button secondary" href="{{.}}">Older posts</a></div>{{end}}
+</section>
+{{end}}
+
 {{define "reply-inbox-page"}}
 <div class="page-heading"><div>
   <h1>Replies</h1>
@@ -28,10 +38,15 @@
 {{if .Inbox.MarkThrough}}
 <form method="post" action="/replies/seen">{{template "csrf" .}}
   <input type="hidden" name="through" value="{{.Inbox.MarkThrough}}">
+  {{if .Inbox.OnlyNew}}<input type="hidden" name="new" value="1">{{end}}
   <button class="secondary" type="submit">Mark replies seen</button>
 </form>
 {{end}}
 </div>
+<nav class="pagination inbox-filter" aria-label="Reply filters">
+  <a class="button secondary" href="/replies"{{if not .Inbox.OnlyNew}} aria-current="page"{{end}}>All replies</a>
+  <a class="button secondary" href="/replies?new=1"{{if .Inbox.OnlyNew}} aria-current="page"{{end}}>New replies</a>
+</nav>
 <section class="inbox-list" aria-label="Your reply inbox">
   {{range .Inbox.Replies}}
   {{$anchor := printf "inbox-reply-%d" .ID}}
@@ -46,7 +61,8 @@
     <a href="{{listPostLink .URL $.ReadingList $anchor}}">Read reply</a>
   </article>
   {{else}}
-  <div class="panel empty"><h2>No replies here yet.</h2><p>Follow a conversation from its post to get new replies here.</p></div>
+  {{if .Inbox.OnlyNew}}<div class="panel empty"><h2>No new replies.</h2></div>
+  {{else}}<div class="panel empty"><h2>No replies here yet.</h2><p>Follow a conversation from its post to get new replies here.</p></div>{{end}}
   {{end}}
   {{if .Inbox.Next}}<nav class="pagination" aria-label="Reply pages"><a class="button secondary" href="{{.Inbox.Next}}">Older replies</a></nav>{{end}}
 </section>

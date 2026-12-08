@@ -46,6 +46,20 @@ test('owners can pin a post without JavaScript', async () => {
   }
 });
 
+test('On this day is available from Catch up without JavaScript', async () => {
+  const context = await browser.newContext({ storageState: signedInState, javaScriptEnabled: false, viewport: {width: 320, height: 960} });
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + '/catch-up');
+    await page.getByRole('link', {name: 'On this day', exact: true}).click();
+    await page.getByRole('heading', {name: 'On this day', exact: true}).waitFor();
+    await page.getByText('There are no posts from this date in earlier years.', {exact: true}).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  } finally {
+    await context.close();
+  }
+});
+
 async function signIn(page) {
   await page.goto(origin + '/login');
   await act(page.getByLabel('Username', { exact: true }), 'fill', 'demo');
@@ -209,6 +223,22 @@ for (const javascript of [true, false]) {
       assert.equal(returned.searchParams.get('q'), 'flask');
       assert.match(returned.hash, /^#result-/);
       assert.equal(await page.locator(returned.hash).getByRole('link', {name: 'Reply by Jules'}).count(), 1);
+
+      await page.locator(returned.hash).getByRole('link', {name: 'Reply by Jules'}).click();
+      await page.locator('article.post').getByRole('button', {name: 'Save', exact: true}).click();
+      await page.locator('article.post').getByRole('button', {name: 'Saved', exact: true}).waitFor();
+      await page.getByRole('link', {name: 'Saved', exact: true}).click();
+      await page.getByRole('link', {name: 'Search saved posts', exact: true}).click();
+      assert.equal(await page.getByLabel('Only in my saved discussions').isChecked(), true);
+      await page.getByRole('searchbox').fill('flask');
+      await page.getByRole('button', {name: 'Search', exact: true}).click();
+      await page.getByRole('link', {name: 'Reply by Jules', exact: true}).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('scope'), 'saved');
+      await page.getByRole('link', {name: 'Reply by Jules', exact: true}).click();
+      await page.locator('article.post').getByRole('button', {name: 'Saved', exact: true}).click();
+      await page.locator('article.post').getByRole('button', {name: 'Save', exact: true}).waitFor();
+      await page.getByRole('link', {name: 'Back to search results', exact: true}).click();
+      await page.getByText('No results in your saved discussions.', {exact: true}).waitFor();
 
     } finally {
       await context.close();
@@ -437,7 +467,13 @@ for (const javascript of [true, false]) {
       await member.getByText(reply, { exact: true }).waitFor();
       assert.equal(await member.locator('.inbox-new').count(), 1);
       assert.equal(await member.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      await act(member.getByRole('link', { name: 'New replies', exact: true }), 'click');
+      await member.waitForURL('**/replies?new=1');
+      await member.getByText(reply, { exact: true }).waitFor();
       await act(member.getByRole('button', { name: 'Mark replies seen', exact: true }), 'click');
+      await member.getByRole('heading', { name: 'No new replies.', exact: true }).waitFor();
+      assert.equal(new URL(member.url()).searchParams.get('new'), '1');
+      await act(member.getByRole('link', { name: 'All replies', exact: true }), 'click');
       assert.equal(await member.locator('.inbox-new').count(), 0);
       await act(member.getByRole('link', { name: 'Read reply', exact: true }), 'click');
       assert.match(member.url(), /#reply-\d+$/);

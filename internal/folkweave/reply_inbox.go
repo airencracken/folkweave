@@ -24,25 +24,29 @@ type replyInboxPage struct {
 	Replies     []inboxReply
 	Next        string
 	MarkThrough int64
+	OnlyNew     bool
 }
 
-func (s *Store) replyInbox(ctx context.Context, user, before int64) (replyInboxPage, error) {
-	var page replyInboxPage
+func (s *Store) replyInbox(ctx context.Context, user, before int64, onlyNew bool) (replyInboxPage, error) {
+	page := replyInboxPage{OnlyNew: onlyNew}
 	rows, err := s.db.QueryContext(ctx, `
 WITH following(post_id,after_reply_id) AS (
  SELECT id,0 FROM posts WHERE user_id=?
  UNION ALL
  SELECT f.post_id,f.after_reply_id FROM discussion_follows f JOIN posts p ON p.id=f.post_id
  WHERE f.user_id=? AND p.user_id<>?
+), progress AS (
+ SELECT coalesce((SELECT seen_reply_id FROM reader_progress WHERE user_id=?),0) AS seen
 )
 SELECT r.id,r.post_id,u.id,u.name,author.name,
  CASE WHEN length(r.body)>240 THEN substr(r.body,1,240)||'…' ELSE r.body END,
- r.created_at,r.id>coalesce((SELECT seen_reply_id FROM reader_progress WHERE user_id=?),0)
+ r.created_at,r.id>progress.seen
 FROM following f JOIN replies r ON r.post_id=f.post_id
 JOIN users u ON u.id=r.user_id
 JOIN posts p ON p.id=r.post_id JOIN users author ON author.id=p.user_id
-WHERE r.user_id<>? AND r.id>f.after_reply_id AND (?=0 OR r.id<?)
-ORDER BY r.id DESC LIMIT ?`, user, user, user, user, user, before, before, PageSize+1)
+CROSS JOIN progress
+WHERE r.user_id<>? AND r.id>f.after_reply_id AND (?=0 OR r.id<?) AND (NOT ? OR r.id>progress.seen)
+ORDER BY r.id DESC LIMIT ?`, user, user, user, user, user, before, before, onlyNew, PageSize+1)
 	if err != nil {
 		return page, err
 	}
@@ -59,6 +63,9 @@ ORDER BY r.id DESC LIMIT ?`, user, user, user, user, user, before, before, PageS
 	if len(page.Replies) > PageSize {
 		page.Replies = page.Replies[:PageSize]
 		page.Next = fmt.Sprintf("/replies?before=%d", page.Replies[len(page.Replies)-1].ID)
+		if onlyNew {
+			page.Next += "&new=1"
+		}
 	}
 	if before == 0 && len(page.Replies) > 0 && page.Replies[0].New {
 		page.MarkThrough = page.Replies[0].ID
@@ -108,16 +115,28 @@ func (a *App) replyInbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	before, err := readPosition(values, "before", false)
-	if err != nil {
-		a.fail(w, r, err)
+	onlyNew, filterErr := replyInboxFilter(values)
+	if err != nil || filterErr != nil {
+		a.fail(w, r, ErrInvalid)
 		return
 	}
-	page, err := a.store.replyInbox(r.Context(), state(r).viewerID(), before)
+	page, err := a.store.replyInbox(r.Context(), state(r).viewerID(), before, onlyNew)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	a.render(w, r, http.StatusOK, Page{View: "reply-inbox", Title: "Replies", Inbox: page})
+}
+
+func replyInboxFilter(values url.Values) (bool, error) {
+	filter, present := values["new"]
+	if !present {
+		return false, nil
+	}
+	if len(filter) != 1 || filter[0] != "1" {
+		return false, ErrInvalid
+	}
+	return true, nil
 }
 
 func (a *App) followDiscussion(w http.ResponseWriter, r *http.Request) {
