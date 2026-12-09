@@ -118,6 +118,15 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) timeline(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/" && state(r).User != nil && r.Header.Get("HX-Request") != "true" {
+		if _, err := r.Cookie(a.cookieName("share")); err == nil {
+			a.cookie(w, "share", "", -1)
+			if target, ok := a.shareReturn(r); ok {
+				a.redirect(w, r, target)
+				return
+			}
+		}
+	}
 	p, err := a.timelineContent(r, r.URL.Path == "/saved", r.URL.Query().Get("before"))
 	if err != nil {
 		a.fail(w, r, err)

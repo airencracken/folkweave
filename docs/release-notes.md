@@ -10,6 +10,8 @@ Paste an Imvault album share link into a post and Folkweave shows the album's co
 
 Share up to three short WebM or MP4 video clips in a post, up to 20 MiB each and 40 MiB together. Clips are kept as shared, without converting them, after Folkweave removes the titles, dates, locations and other metadata it can find. They load only when someone presses play, and seeking fetches only what is shown. When ffmpeg is installed, each clip gets a poster from its first frame. See [video clips](clips.md).
 
+Other apps can start a post for you: `/share?text=...&url=...` fills in the composer, and you check it and press Share. Imvault's Share to Folkweave uses it. If you aren't signed in, you sign in first and the draft is waiting afterwards. See [Comfyware connections](suite.md#share-to-folkweave).
+
 Ask the group a question with a poll: two to ten answers, single or multiple choice, and an optional closing time in your time zone. Members can change their vote until the poll closes, and the person who asked or an owner can close it early. Results show counts, percentages, and who chose what, because votes are not anonymous. Voting works without JavaScript and refreshes in place with it. See [polls](polls.md).
 
 Search's From and Through dates now work. They compared post times in the wrong unit, so Through hid every post and From kept every post.

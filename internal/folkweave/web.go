@@ -228,6 +228,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("POST /replies/{id}/repost", a.private(a.repost(true)))
 	mux.HandleFunc("POST /replies/{id}/delete", a.private(a.deleteReply))
 	mux.HandleFunc("GET /posts/{id}/photos/{photo}", a.private(a.viewPhoto))
+	mux.HandleFunc("GET /share", a.share)
 	mux.HandleFunc("GET /photos/{id}", a.private(a.photo))
 	mux.HandleFunc("GET /clips/{id}", a.private(a.clip))
 	mux.HandleFunc("GET /clips/{id}/poster", a.private(a.clipPoster))

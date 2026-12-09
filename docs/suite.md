@@ -52,6 +52,41 @@ working. A link to any other address stays a plain link.
 Cards are part of the database, so backups include them until they expire.
 Exports keep the link, title, size, and deadline, but not the thumbnails.
 
+## Share to Folkweave
+
+Other apps can start a Folkweave post for someone. Imvault's **Share to
+Folkweave** uses this. The contract:
+
+```
+GET <FOLKWEAVE_BASE_URL>/share?text=<words>&url=<link>
+```
+
+- Folkweave is always served at the root of its origin (`FOLKWEAVE_BASE_URL`
+  can't have a path), so the address is the configured origin followed by
+  `/share`. If a proxy publishes Folkweave under a path prefix, it must strip
+  that prefix before passing requests on, and the sending app should link to
+  the prefixed address.
+- Both parameters are optional, but at least one is needed. They can come in
+  either order, encoded as an ordinary query string (for example Go's
+  `url.Values.Encode`). Each may appear once; other parameters are ignored.
+- `text` is up to 500 characters (and 1,000 bytes). Line breaks and runs of
+  spaces become single spaces; control characters are refused.
+- `url` is an absolute `http` or `https` address of up to 1,500 bytes, without
+  a username or password, spaces, quotes or angle brackets.
+- Folkweave fills in the composer with the text, a blank line and the link,
+  and says that nothing is posted until the member presses **Share**. It never
+  posts by itself. The member can edit the draft, add photos, clips, an event
+  or a poll, or leave. An Imvault album share link becomes an album card once
+  the post is shared, as above.
+- A request that breaks these rules answers 400 with the timeline, an empty
+  composer and a short explanation. Shorten the text before sending rather
+  than relying on Folkweave to cut it.
+- Signed-out visitors are sent to sign in. A checked draft waits in a
+  15-minute, HTTP-only, same-site cookie and opens again once, right after
+  signing in with a password, two-factor code or community account. Nothing
+  from the request is logged.
+- The read-only demo has no `/share` page.
+
 ## Community sign-in
 
 Register Folkweave with an OpenID Connect provider, using the callback

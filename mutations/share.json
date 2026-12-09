@@ -1,0 +1,122 @@
+[
+  {
+    "name": "share links must be web addresses",
+    "file": "internal/folkweave/share.go",
+    "before": "(u.Scheme != \"http\" && u.Scheme != \"https\")",
+    "after": "false",
+    "package": "./internal/folkweave",
+    "run": "^TestShareDraftChecksEveryField$"
+  },
+  {
+    "name": "share links carry no credentials",
+    "file": "internal/folkweave/share.go",
+    "before": "|| u.User != nil ",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestShareDraftChecksEveryField$"
+  },
+  {
+    "name": "share text has a length cap",
+    "file": "internal/folkweave/share.go",
+    "before": "!validText(text, maxShareText, false)",
+    "after": "!validText(text, 10*maxShareText, false)",
+    "package": "./internal/folkweave",
+    "run": "^TestShareDraftChecksEveryField$"
+  },
+  {
+    "name": "share links have a length cap",
+    "file": "internal/folkweave/share.go",
+    "before": "|| len(link) > maxShareURL ",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestShareDraftChecksEveryField$"
+  },
+  {
+    "name": "each share parameter appears once",
+    "file": "internal/folkweave/share.go",
+    "before": "&& len(values) != 1 {",
+    "after": "&& len(values) > 2 {",
+    "package": "./internal/folkweave",
+    "run": "^TestShareDraftChecksEveryField$"
+  },
+  {
+    "name": "an empty share is refused",
+    "file": "internal/folkweave/share.go",
+    "before": " || text == \"\" && link == \"\" {",
+    "after": " {",
+    "package": "./internal/folkweave",
+    "run": "^TestShareDraftChecksEveryField$"
+  },
+  {
+    "name": "share text is one line",
+    "file": "internal/folkweave/share.go",
+    "before": "text = strings.Join(strings.Fields(q.Get(\"text\")), \" \")",
+    "after": "text = strings.TrimSpace(q.Get(\"text\"))",
+    "package": "./internal/folkweave",
+    "run": "^TestShareDraftChecksEveryField$"
+  },
+  {
+    "name": "a malformed share query is refused",
+    "file": "internal/folkweave/share.go",
+    "before": "ok = ok && err == nil && ",
+    "after": "ok = ok && ",
+    "package": "./internal/folkweave",
+    "run": "^TestShareRouteFillsTheComposerOnly$"
+  },
+  {
+    "name": "signed-out shares wait for sign-in",
+    "file": "internal/folkweave/share.go",
+    "before": "\t\t\ta.cookie(w, \"share\", encodeShareReturn(text, link), shareReturnAge)",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestShareSignsInFirstAndComesBack$"
+  },
+  {
+    "name": "only good shares are saved for sign-in",
+    "file": "internal/folkweave/share.go",
+    "before": "\t\tif ok {\n\t\t\ta.cookie(w, \"share\"",
+    "after": "\t\tif true {\n\t\t\ta.cookie(w, \"share\"",
+    "package": "./internal/folkweave",
+    "run": "^TestShareSignsInFirstAndComesBack$"
+  },
+  {
+    "name": "the saved share is checked again",
+    "file": "internal/folkweave/share.go",
+    "before": "\ttext, link, ok := shareDraft(q)\n\tif !ok {\n\t\treturn \"\", false\n\t}",
+    "after": "\ttext, link := q.Get(\"text\"), q.Get(\"url\")",
+    "package": "./internal/folkweave",
+    "run": "^TestShareSignsInFirstAndComesBack$"
+  },
+  {
+    "name": "the timeline returns to the share once",
+    "file": "internal/folkweave/handlers.go",
+    "before": "\t\t\ta.cookie(w, \"share\", \"\", -1)\n\t\t\tif target, ok := a.shareReturn(r); ok {",
+    "after": "\t\t\tif target, ok := a.shareReturn(r); ok {",
+    "package": "./internal/folkweave",
+    "run": "^TestShareSignsInFirstAndComesBack$"
+  },
+  {
+    "name": "the share fills the composer",
+    "file": "internal/folkweave/share.go",
+    "before": "\t\tp.Body = shareBody(text, link)",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestShareRouteFillsTheComposerOnly$"
+  },
+  {
+    "name": "text and link are separated by a blank line",
+    "file": "internal/folkweave/share.go",
+    "before": "return text + \"\\n\\n\" + link",
+    "after": "return text + \" \" + link",
+    "package": "./internal/folkweave",
+    "run": "^TestShareRouteFillsTheComposerOnly$"
+  },
+  {
+    "name": "the share route exists",
+    "file": "internal/folkweave/web.go",
+    "before": "\tmux.HandleFunc(\"GET /share\", a.share)\n",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestShareRouteFillsTheComposerOnly$"
+  }
+]

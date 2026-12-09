@@ -572,9 +572,14 @@ test('share a video clip that plays only when asked', async () => {
       await video.waitFor();
       assert.equal(await video.getAttribute('preload'), 'none');
       assert.equal(await video.getAttribute('aria-label'), 'Colour bars counting to one second');
-      await page.reload();
-      const reloaded = page.locator('article').filter({ hasText: body }).locator('video');
-      await reloaded.waitFor();
+      let reloaded;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        await page.reload();
+        reloaded = page.locator('article').filter({ hasText: body }).locator('video');
+        await reloaded.waitFor();
+        if (await reloaded.getAttribute('poster')) break;
+        await page.waitForTimeout(250);
+      }
       assert.match(await reloaded.getAttribute('poster') || '', /^\/clips\/[0-9a-f]{32}\/poster$/, 'the poster is made in the background');
       assert.deepEqual(requests, [], 'the clip loaded before anyone pressed play');
       const size = await reloaded.evaluate(element => new Promise((resolve, reject) => {
@@ -588,6 +593,40 @@ test('share a video clip that plays only when asked', async () => {
       assert.deepEqual(errors, [], 'browser exceptions');
       assert.deepEqual(await page.evaluate(() => window.cspViolations), [], 'CSP violations');
       await page.locator('article').filter({ hasText: body }).screenshot({ path: root + `dist/screenshots/clip-${width}-${colorScheme}.png` });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('a share link waits for sign-in, fills the composer, and posts only on Share', async () => {
+  // Sign-in itself is covered elsewhere and is rate limited, so this test
+  // adds the session cookie the way a finished sign-in does, then lands on
+  // the timeline as every sign-in method does.
+  const session = signedInState.cookies.filter(cookie => cookie.name.endsWith('session'));
+  assert.equal(session.length, 1);
+  for (const [width, colorScheme, javascript] of [[320, 'light', true], [1280, 'dark', false]]) {
+    const context = await browser.newContext({ viewport: { width, height: 1000 }, colorScheme, javaScriptEnabled: javascript });
+    try {
+      const page = await context.newPage();
+      const errors = []; page.on('pageerror', error => errors.push(error.message));
+      const title = `Summer at the lake ${width}`;
+      const link = 'https://photos.example.org/s/shr_browser' + width;
+      await page.goto(origin + '/share?' + new URLSearchParams({ url: link, text: title }));
+      await page.waitForURL(origin + '/login');
+      await context.addCookies(session);
+      await page.goto(origin + '/');
+      await page.waitForURL(url => url.pathname === '/share');
+      await page.getByText('Nothing is posted until you do.', { exact: false }).waitFor();
+      assert.equal(await page.locator('#post-body').inputValue(), `${title}\n\n${link}`);
+      assert.equal(await page.locator('article').filter({ hasText: title }).count(), 0, 'posted before Share');
+      await page.locator('#composer').screenshot({ path: root + `dist/screenshots/share-${width}-${colorScheme}.png` });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'horizontal overflow');
+      await act(page.getByRole('button', { name: 'Share', exact: true }), 'click');
+      await page.locator('article').filter({ hasText: title }).waitFor();
+      await page.goto(origin + '/');
+      assert.equal(new URL(page.url()).pathname, '/', 'the share opened twice');
+      assert.deepEqual(errors, [], 'browser exceptions');
     } finally {
       await context.close();
     }
