@@ -245,14 +245,14 @@ func (s *albumSource) get(ctx context.Context, path string, limit int64) ([]byte
 	case response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone:
 		return nil, "", errAlbumGone
 	case response.StatusCode != http.StatusOK:
-		return nil, "", fmt.Errorf("Imvault answered %d", response.StatusCode)
+		return nil, "", fmt.Errorf("imvault answered %d", response.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, "", err
 	}
 	if int64(len(data)) > limit {
-		return nil, "", errors.New("Imvault's reply was too large")
+		return nil, "", errors.New("the reply from imvault was too large")
 	}
 	return data, response.Header.Get("Content-Type"), nil
 }

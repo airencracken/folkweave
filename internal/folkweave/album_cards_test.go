@@ -444,7 +444,7 @@ func TestAlbumCardsRejectMalformedReplies(t *testing.T) {
 func TestAlbumCardTextIsCleanedAndEscaped(t *testing.T) {
 	_, _, owner, imvault := albumFixture(t)
 	imvault.set(func(f *fakeImvault) {
-		f.title = "<script>alert(1)</script>\u0007 Lake‮\n\ttrip " + strings.Repeat("x", 300)
+		f.title = "<script>alert(1)</script>\u0007 Lake\u202e\n\ttrip " + strings.Repeat("x", 300)
 		f.count = 1
 	})
 	id := postBody(t, owner, imvault.link())
