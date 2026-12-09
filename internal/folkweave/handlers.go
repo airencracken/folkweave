@@ -211,7 +211,7 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 		a.postError(w, r, body, key, "Enter an event title and a valid start and end time in your time zone.")
 		return
 	}
-	_, err = a.store.createPost(r.Context(), state(r).User.ID, body, key, photos, event)
+	postID, err := a.store.createPost(r.Context(), state(r).User.ID, body, key, photos, event)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) {
 			message := "Write something or attach a photo. Posts can have up to 10,000 characters."
@@ -224,6 +224,7 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	a.refreshAlbumCard(r.Context(), postID, body)
 	if r.Header.Get("HX-Request") != "true" {
 		a.redirect(w, r, "/")
 		return
@@ -404,6 +405,7 @@ func (a *App) editPost(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	a.refreshAlbumCard(r.Context(), id, r.PostForm.Get("body"))
 	a.redirect(w, r, fmt.Sprintf("/posts/%d", id))
 }
 func (a *App) deletePost(w http.ResponseWriter, r *http.Request) {

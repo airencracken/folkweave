@@ -247,7 +247,14 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 				app.Backups.Run(workerCtx)
 			}
 		}()
-		defer func() { cancel(); <-done }()
+		sweeps := make(chan struct{})
+		go func() {
+			defer close(sweeps)
+			if wizard.Wait(workerCtx) == nil {
+				app.RunAlbumCardSweeps(workerCtx)
+			}
+		}()
+		defer func() { cancel(); <-done; <-sweeps }()
 		var message string
 		if command == "demo" {
 			message = "Disposable demo with fictional people and photographs.\nUsername: demo\nPassword: folkweave-demo-only"

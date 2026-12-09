@@ -14,8 +14,36 @@ FOLKWEAVE_APPS='[{"id":"imvault","url":"https://photos.example.org"},{"id":"song
 ```
 
 Folkweave refuses to start with unknown or repeated IDs, or addresses with
-credentials, queries, or fragments. It never contacts these addresses, and the
-menu gives no access to the other apps.
+credentials, queries, or fragments. The menu gives no access to the other apps,
+and Folkweave contacts none of these addresses except Imvault's, for album
+cards.
+
+## Imvault album cards
+
+When `FOLKWEAVE_APPS` includes Imvault, a post containing one of its album
+share links (`https://photos.example.org/s/shr_...`) gets a card: the album's
+cover collage, title, number of photos and clips, and when the link stops
+working. A link to any other address stays a plain link.
+
+- When the post is published or edited, Folkweave asks the configured Imvault
+  address for the link's summary and up to four cover thumbnails. It sends no
+  cookies or account details, follows no redirects, and waits at most five
+  seconds. It takes only the path from the thumbnail addresses in Imvault's
+  reply, so it never contacts any other host.
+- The thumbnails are decoded and saved again as small JPEGs, so only pixels are
+  kept. Members load them from Folkweave, never from Imvault, and only while
+  signed in.
+- The card lasts as long as the link. Once the link expires, the post shows the
+  plain link at once, and the copy is deleted within ten minutes. Folkweave asks
+  Imvault again about each card every hour, and removes the card as soon as
+  Imvault says the link no longer works, for example because its owner revoked
+  it. If Imvault cannot be reached, the card stays until it expires.
+- Removing Imvault from `FOLKWEAVE_APPS` deletes every card at the next check.
+- The link is a key to the album, so Folkweave never writes it to the log.
+  Anyone who can read the post can open the album, as with any pasted link.
+
+Cards are part of the database, so backups include them until they expire.
+Exports keep the link, title, size, and deadline, but not the thumbnails.
 
 ## Community sign-in
 

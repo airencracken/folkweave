@@ -20,6 +20,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -56,6 +57,8 @@ type App struct {
 	monitor          *analytics.Monitor
 	problems         problem.Writer
 	Backups          *autobackup.Runner
+	// albums is the configured Imvault, for album link cards; nil without one.
+	albums *albumSource
 }
 type requestState struct {
 	User *User
@@ -153,7 +156,13 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{readOnly: readOnly, store: store, config: c, base: u, templates: bound, dummyHash: dummy, resolver: clientip.Resolver{Trusted: trusted}, uploads: make(chan struct{}, 2), exports: make(chan struct{}, 1), monitor: analytics.NewMonitor(store.db)}
+	var albums *albumSource
+	if !readOnly {
+		if albums, err = imvaultSource(os.Getenv("FOLKWEAVE_APPS")); err != nil {
+			return nil, err
+		}
+	}
+	a := &App{albums: albums, readOnly: readOnly, store: store, config: c, base: u, templates: bound, dummyHash: dummy, resolver: clientip.Resolver{Trusted: trusted}, uploads: make(chan struct{}, 2), exports: make(chan struct{}, 1), monitor: analytics.NewMonitor(store.db)}
 	a.problems = problem.Writer{Layout: func(w http.ResponseWriter, r *http.Request, page problem.Page) error {
 		return a.renderTo(w, r, page.Status, Page{View: "error-page", Title: page.Title, Error: page.Message})
 	}}
@@ -207,6 +216,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("POST /replies/{id}/delete", a.private(a.deleteReply))
 	mux.HandleFunc("GET /posts/{id}/photos/{photo}", a.private(a.viewPhoto))
 	mux.HandleFunc("GET /photos/{id}", a.private(a.photo))
+	mux.HandleFunc("GET /posts/{id}/album/{tile}", a.private(a.albumTile))
 	mux.HandleFunc("GET /people", a.private(a.people))
 	mux.HandleFunc("GET /people/{id}", a.private(a.person))
 	mux.HandleFunc("POST /people/{id}/status", a.owner(a.memberStatus))

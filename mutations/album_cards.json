@@ -1,0 +1,210 @@
+[
+  {
+    "name": "only the configured Imvault host is recognised",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "!strings.EqualFold(u.Host, s.origin.Host)",
+    "after": "false",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsOnlyEverContactTheConfiguredImvault$"
+  },
+  {
+    "name": "album links must be share codes",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "if _, ok := token.SplitPrefixed(\"shr\", code); ok {",
+    "after": "if _, ok := token.SplitPrefixed(\"shr\", code); ok || code != \"\" {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsOnlyEverContactTheConfiguredImvault$"
+  },
+  {
+    "name": "links with a query are ignored",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "u.User != nil || u.RawQuery != \"\" || u.Fragment != \"\" || !strings.EqualFold(u.Scheme",
+    "after": "u.User != nil || !strings.EqualFold(u.Scheme",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsOnlyEverContactTheConfiguredImvault$"
+  },
+  {
+    "name": "redirects are never followed",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },",
+    "after": "CheckRedirect: nil,",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsOnlyEverContactTheConfiguredImvault$"
+  },
+  {
+    "name": "tiles must belong to this link",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "rest, ok := strings.CutPrefix(u.EscapedPath(), base+\"/f/\")",
+    "after": "rest, ok := u.EscapedPath()[strings.LastIndex(u.EscapedPath(), \"/f/\")+3:], strings.Contains(u.EscapedPath(), \"/f/\")",
+    "package": "./internal/folkweave",
+    "run": "^TestTilePathKeepsOnlyThisLinksThumbnails$"
+  },
+  {
+    "name": "tiles must be thumbnails",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "id, ok := strings.CutSuffix(rest, \"/thumb\")",
+    "after": "id, ok := rest[:max(strings.LastIndex(rest, \"/\"), 0)], strings.Contains(rest, \"/\")",
+    "package": "./internal/folkweave",
+    "run": "^TestTilePathKeepsOnlyThisLinksThumbnails$"
+  },
+  {
+    "name": "tile ids are a safe alphabet",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "strings.Trim(id, \"abcdefghijklmnopqrstuvwxyz0123456789-_\") != \"\"",
+    "after": "false",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsRejectMalformedReplies$"
+  },
+  {
+    "name": "the summary must be JSON",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "err != nil || media != \"application/json\"",
+    "after": "err != nil && media != \"application/json\"",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsRejectMalformedReplies$"
+  },
+  {
+    "name": "the summary is size limited",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "if int64(len(data)) > limit {",
+    "after": "if false {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsRejectMalformedReplies$"
+  },
+  {
+    "name": "expired summaries are refused",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "if err != nil || !expires.After(s.now()) {",
+    "after": "if err != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
+  },
+  {
+    "name": "at most four tiles",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "if summary.FileCount < 0 || len(summary.Tiles) > ui.CollageMaxTiles {",
+    "after": "if summary.FileCount < 0 {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsRejectMalformedReplies$"
+  },
+  {
+    "name": "tile dimensions are bounded",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "config.Width > albumTileMaxSide || config.Height > albumTileMaxSide",
+    "after": "false",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsRejectMalformedReplies$"
+  },
+  {
+    "name": "tiles are re-encoded",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "\treturn encoded.Bytes(), nil\n}",
+    "after": "\treturn data, nil\n}",
+    "package": "./internal/folkweave",
+    "run": "^TestCopiedTilesKeepOnlyPixels$"
+  },
+  {
+    "name": "a revoked link removes the copy",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "case errors.Is(err, errAlbumGone):\n\t\tif err := a.store.DeleteAlbumCard(ctx, postID); err != nil {",
+    "after": "case errors.Is(err, errAlbumGone):\n\t\tif err := error(nil); err != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
+  },
+  {
+    "name": "an unreachable Imvault keeps the card",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "\tcase err != nil:\n\t\t// Never log the link",
+    "after": "\tcase err != nil:\n\t\t_ = a.store.DeleteAlbumCard(ctx, postID)\n\t\t// Never log the link",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
+  },
+  {
+    "name": "expired cards are hidden before the sweep",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "FROM album_cards c WHERE c.post_id=? AND c.expires_at>?",
+    "after": "FROM album_cards c WHERE c.post_id=? AND c.expires_at>?-1e15",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
+  },
+  {
+    "name": "expired tiles are not served",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "WHERE t.post_id=? AND t.position=? AND c.expires_at>?",
+    "after": "WHERE t.post_id=? AND t.position=? AND c.expires_at>?-1e15",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
+  },
+  {
+    "name": "the sweep deletes expired copies",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "\"DELETE FROM album_cards WHERE expires_at<=?\"",
+    "after": "\"DELETE FROM album_cards WHERE expires_at<=?-1e15\"",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
+  },
+  {
+    "name": "cards go when Imvault is unconfigured",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "_, err := a.store.db.ExecContext(ctx, \"DELETE FROM album_cards\")",
+    "after": "var err error",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardsGoWhenImvaultIsNoLongerConfigured$"
+  },
+  {
+    "name": "removing the link removes the card",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "\tif !ok {\n\t\tif err := a.store.DeleteAlbumCard(ctx, postID); err != nil {\n\t\t\tslog.Warn(\"remove album card\"",
+    "after": "\tif !ok {\n\t\tif err := error(nil); err != nil {\n\t\t\tslog.Warn(\"remove album card\"",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumLinkBecomesACollageCard$"
+  },
+  {
+    "name": "saving a card replaces its tiles",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "if _, err := tx.ExecContext(ctx, \"DELETE FROM album_cards WHERE post_id=?\", postID); err != nil {",
+    "after": "if _, err := tx.ExecContext(ctx, \"SELECT ?\", postID); err != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardSchemaAndAtomicity$"
+  },
+  {
+    "name": "tiles are never cached",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "w.Header().Set(\"Cache-Control\", \"private, no-store\")",
+    "after": "w.Header().Set(\"Cache-Control\", \"private, max-age=86400\")",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumLinkBecomesACollageCard$"
+  },
+  {
+    "name": "tile positions are canonical",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "r.PathValue(\"tile\") != strconv.Itoa(position)",
+    "after": "false",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumLinkBecomesACollageCard$"
+  },
+  {
+    "name": "titles are cleaned",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "return r < 0x20 || r == 0x7f ||",
+    "after": "return r == 0x7f ||",
+    "package": "./internal/folkweave",
+    "run": "^TestCardTextProperties$"
+  },
+  {
+    "name": "tiles are deleted with their post",
+    "file": "internal/folkweave/schema_v7.sql",
+    "before": "post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,",
+    "after": "post_id INTEGER PRIMARY KEY REFERENCES posts(id),",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumLinkBecomesACollageCard$"
+  },
+  {
+    "name": "cards appear on reposts",
+    "file": "internal/folkweave/reposts.go",
+    "before": "p.Repost.Original.Album, err = s.albumCard(ctx, p.Repost.PostID, time.Now())",
+    "after": "_ = time.Now",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardShowsOnARepost$"
+  }
+]

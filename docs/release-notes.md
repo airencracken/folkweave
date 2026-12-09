@@ -4,6 +4,14 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## Unreleased
+
+Paste an Imvault album share link into a post and Folkweave shows the album's cover, title, and size as a card. The card lasts as long as the link: once the link expires or its owner revokes it, the post shows the plain link again and Folkweave deletes its copy. This needs Imvault in `FOLKWEAVE_APPS`; see [Comfyware connections](suite.md#imvault-album-cards).
+
+Back up your data directory before upgrading. Schema 7 stores album cards.
+
+This release uses Comfylib 0.14.0.
+
 ## 0.16.0
 
 Share dates, times, and places in timeline posts. Members can RSVP, download an event as a calendar file, or subscribe to their private events calendar. Event details follow the post’s audience.

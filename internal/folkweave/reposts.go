@@ -19,10 +19,11 @@ type Repost struct {
 }
 
 type RepostOriginal struct {
-	AuthorID   int64   `json:"author_id"`
-	AuthorName string  `json:"author_name"`
-	Body       string  `json:"body"`
-	Photos     []Photo `json:"photos,omitempty"`
+	AuthorID   int64      `json:"author_id"`
+	AuthorName string     `json:"author_name"`
+	Body       string     `json:"body"`
+	Photos     []Photo    `json:"photos,omitempty"`
+	Album      *AlbumCard `json:"album,omitempty"`
 }
 
 func (r Repost) URL() string {
@@ -37,9 +38,13 @@ func (s *Store) loadPostPhotos(ctx context.Context, p *Post) error {
 	var err error
 	switch {
 	case p.Repost == nil:
-		p.Photos, err = s.photos(ctx, p.ID)
+		if p.Photos, err = s.photos(ctx, p.ID); err == nil {
+			p.Album, err = s.albumCard(ctx, p.ID, time.Now())
+		}
 	case p.Repost.Kind == "post" && p.Repost.Original != nil:
-		p.Repost.Original.Photos, err = s.photos(ctx, p.Repost.PostID)
+		if p.Repost.Original.Photos, err = s.photos(ctx, p.Repost.PostID); err == nil {
+			p.Repost.Original.Album, err = s.albumCard(ctx, p.Repost.PostID, time.Now())
+		}
 	}
 	return err
 }

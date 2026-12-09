@@ -220,3 +220,11 @@ details p { margin-top: 10px; }
 .post-event { margin-block: 1rem; padding: .85rem 1rem; border: 1px solid var(--comfy-border); border-radius: .6rem; }
 .event-response { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
 .event-response button[aria-pressed="true"] { text-decoration: underline; font-weight: 700; }
+
+/* An Imvault album link, drawn as the album's cover with its title beside it. */
+.album-card { display: grid; grid-template-columns: minmax(9rem, 15rem) 1fr; align-items: center; gap: .9rem; margin-block: .85rem; padding: .55rem; max-inline-size: 36rem; border: 1px solid var(--comfy-border); border-radius: .7rem; color: inherit; text-decoration: none; }
+.album-card:hover, .album-card:focus-visible { border-color: var(--comfy-accent); }
+.album-card .comfy-collage { --comfy-collage-ratio: 4 / 3; border-radius: .45rem; }
+.album-card-text { display: grid; gap: .25rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.album-card-text strong { font-size: var(--comfy-text-base); }
+@media (max-width: 30rem) { .album-card { grid-template-columns: 1fr; } }

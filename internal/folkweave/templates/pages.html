@@ -49,6 +49,7 @@
   </header>
   {{if .Post.Repost}}{{template "repost-source" .}}{{else}}
     {{if .Post.Body}}<div class="body-text">{{linkify .Post.Body}}</div>{{end}}
+    {{with .Post.Album}}{{template "album-card" .}}{{end}}
     {{with .Post.Event}}<section class="post-event" id="event-{{$.Post.ID}}">
       <h2>{{.Title}}</h2>
       <p><time datetime="{{datetime .Start}}">{{date .Start}}</time> to <time datetime="{{datetime .End}}">{{date .End}}</time>{{if .Place}} · {{.Place}}{{end}}</p>
@@ -79,6 +80,7 @@
     <div class="repost-heading"><a class="author" href="/people/{{.Original.AuthorID}}">{{.Original.AuthorName}}</a>
       <a class="repost-link" href="{{listPostLink .URL $.ReadingList (printf "post-%d" $.Post.ID)}}">Original {{.Kind}}</a></div>
     {{if .Original.Body}}<div class="body-text">{{linkify .Original.Body}}</div>{{end}}
+    {{with .Original.Album}}{{template "album-card" .}}{{end}}
     {{template "post-photos" (photoGallery .PostID .Original.Photos)}}
   </div>{{else}}<p class="muted">The original {{.Kind}} was removed.</p>{{end}}{{end}}
 {{end}}
@@ -120,3 +122,4 @@
 <label for="event-end">Ends (optional)</label><input id="event-end" name="event_end" type="datetime-local" value="{{with .Post.Event}}{{eventInputTime .End $.TimezoneControl.Name}}{{end}}">
 <p class="muted">Times use {{.TimezoneControl.Name}}. Leave the end blank for a one-hour event.{{if .Post.Event}} Clear the event fields to remove the event and its RSVPs.{{end}}</p>
 </details>{{end}}
+{{define "album-card"}}<a class="album-card comfy-collage-host" href="{{.URL}}" rel="noreferrer noopener">{{.Collage.HTML}}<span class="album-card-text"><strong>{{.Title}}</strong><span class="muted">{{if eq .FileCount 1}}1 photo or clip{{else}}{{.FileCount}} photos and clips{{end}} · Imvault album, shared until <time datetime="{{datetime .ExpiresAt}}">{{date .ExpiresAt}}</time></span></span></a>{{end}}

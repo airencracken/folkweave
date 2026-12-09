@@ -60,6 +60,9 @@ type Post struct {
 	Replies    []Reply   `json:"replies,omitempty"`
 	Event      *Event    `json:"event,omitempty"`
 	Repost     *Repost   `json:"repost,omitempty"`
+	// Album is the card for an Imvault album link in the text, while the
+	// link works.
+	Album *AlbumCard `json:"album,omitempty"`
 }
 
 func (p Post) URL() string { return fmt.Sprintf("/posts/%d", p.ID) }
