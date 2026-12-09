@@ -15,10 +15,14 @@ type pinnedPost struct {
 	Label string
 }
 
+// pinnedQuery starts from the few pins; CROSS JOIN keeps SQLite from walking
+// every post to find them.
+const pinnedQuery = `SELECT p.id,substr(p.body,1,400)
+FROM pinned_posts pin CROSS JOIN posts p ON p.id=pin.post_id
+ORDER BY pin.pinned_at DESC, p.id DESC LIMIT ?`
+
 func (s *Store) pinnedPosts(ctx context.Context) ([]pinnedPost, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT p.id,substr(p.body,1,400)
-FROM pinned_posts pin JOIN posts p ON p.id=pin.post_id
-ORDER BY pin.pinned_at DESC, p.id DESC LIMIT ?`, maxPins)
+	rows, err := s.db.QueryContext(ctx, pinnedQuery, maxPins)
 	if err != nil {
 		return nil, err
 	}

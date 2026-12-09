@@ -8,7 +8,11 @@ database that a newer one has upgraded.
 
 Paste an Imvault album share link into a post and Folkweave shows the album's cover, title, and size as a card. The card lasts as long as the link: once the link expires or its owner revokes it, the post shows the plain link again and Folkweave deletes its copy. This needs Imvault in `FOLKWEAVE_APPS`; see [Comfyware connections](suite.md#imvault-album-cards).
 
-Back up your data directory before upgrading. Schema 7 stores album cards.
+Search's From and Through dates now work. They compared post times in the wrong unit, so Through hid every post and From kept every post.
+
+The timeline, Saved, Catch up, On this day, and people's pages load a page of posts with a fixed number of database queries instead of two more per post, and On this day reads only the matching days instead of every post. With 10,000 posts and 30,000 replies, On this day went from about 30 ms to under 2 ms. Run `make test-scale` to measure a large group yourself.
+
+Back up your data directory before upgrading. Schema 7 stores album cards. Schema 8 adds indexes for photo lists and post dates.
 
 This release uses Comfylib 0.14.0.
 

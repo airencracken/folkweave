@@ -122,8 +122,8 @@
   {
     "name": "expired cards are hidden before the sweep",
     "file": "internal/folkweave/album_cards.go",
-    "before": "FROM album_cards c WHERE c.post_id=? AND c.expires_at>?",
-    "after": "FROM album_cards c WHERE c.post_id=? AND c.expires_at>?-1e15",
+    "before": "FROM album_cards c WHERE c.post_id IN (SELECT value FROM json_each(?)) AND c.expires_at>?",
+    "after": "FROM album_cards c WHERE c.post_id IN (SELECT value FROM json_each(?)) AND c.expires_at>?-1e15",
     "package": "./internal/folkweave",
     "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
   },
@@ -202,8 +202,8 @@
   {
     "name": "cards appear on reposts",
     "file": "internal/folkweave/reposts.go",
-    "before": "p.Repost.Original.Album, err = s.albumCard(ctx, p.Repost.PostID, time.Now())",
-    "after": "_ = time.Now",
+    "before": "posts[i].Repost.Original.Photos, posts[i].Repost.Original.Album = found, albums[id]",
+    "after": "posts[i].Repost.Original.Photos = found",
     "package": "./internal/folkweave",
     "run": "^TestAlbumCardShowsOnARepost$"
   },

@@ -1,0 +1,58 @@
+[
+  {
+    "name": "search dates are compared in milliseconds",
+    "file": "internal/folkweave/search.go",
+    "before": "return date.UnixMilli(), nil",
+    "after": "return date.Unix(), nil",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchDatesMatchRealTimestamps$"
+  },
+  {
+    "name": "batched photos go to their own posts",
+    "file": "internal/folkweave/reposts.go",
+    "before": "posts[i].Photos, posts[i].Album = found, albums[id]",
+    "after": "posts[i].Photos, posts[i].Album = photos[ids[0]], albums[id]",
+    "package": "./internal/folkweave",
+    "run": "^TestBatchedMediaKeepsEachPostsOwnPhotosInOrder$"
+  },
+  {
+    "name": "photos load once per page, not once per post",
+    "file": "internal/folkweave/posts.go",
+    "before": "\tif err := s.attachMedia(ctx, posts); err != nil {\n\t\treturn nil, false, err\n\t}\n\treturn posts, more, nil",
+    "after": "\tfor i := range posts {\n\t\tif err := s.loadPostPhotos(ctx, &posts[i]); err != nil {\n\t\t\treturn nil, false, err\n\t\t}\n\t}\n\treturn posts, more, nil",
+    "package": "./internal/folkweave",
+    "run": "^TestReadingPagesUseAFixedNumberOfQueries$"
+  },
+  {
+    "name": "saved posts start from the saved list",
+    "file": "internal/folkweave/posts.go",
+    "before": "const savedFilter = \" AND p.id IN (SELECT v.post_id FROM saved v WHERE v.user_id=?)\"",
+    "after": "const savedFilter = \" AND EXISTS(SELECT 1 FROM saved v WHERE v.post_id=p.id AND v.user_id=?)\"",
+    "package": "./internal/folkweave",
+    "run": "^TestReadingQueriesUseTheirIndexes$"
+  },
+  {
+    "name": "on this day searches by day",
+    "file": "internal/folkweave/anniversaries.go",
+    "before": "CROSS JOIN posts day ON day.created_at>=json_extract(d.value,'$[0]') AND day.created_at<json_extract(d.value,'$[1]')",
+    "after": "CROSS JOIN posts day ON +day.created_at>=json_extract(d.value,'$[0]') AND +day.created_at<json_extract(d.value,'$[1]')",
+    "package": "./internal/folkweave",
+    "run": "^TestReadingQueriesUseTheirIndexes$"
+  },
+  {
+    "name": "pins drive the pinned posts query",
+    "file": "internal/folkweave/pins.go",
+    "before": "FROM pinned_posts pin CROSS JOIN posts p ON p.id=pin.post_id",
+    "after": "FROM posts p CROSS JOIN pinned_posts pin ON p.id=pin.post_id",
+    "package": "./internal/folkweave",
+    "run": "^TestReadingQueriesUseTheirIndexes$"
+  },
+  {
+    "name": "upgrades add the reading indexes",
+    "file": "internal/folkweave/migrate.go",
+    "before": "\tif version < 8 {",
+    "after": "\tif version < 7 {",
+    "package": "./internal/folkweave",
+    "run": "^TestSchemaEightAddsReadingIndexesOnUpgrade$"
+  }
+]

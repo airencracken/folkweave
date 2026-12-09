@@ -1,4 +1,4 @@
-.PHONY: build image test test-js test-browser test-race test-mutations test-container check demo
+.PHONY: build image test test-js test-browser test-race test-mutations test-container test-scale check demo
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$$(cat VERSION)" -o dist/folkweave ./cmd/folkweave
@@ -19,11 +19,16 @@ test-js:
 test-browser: build
 	npm --prefix scripts/browser test
 
+# Seeds 10,000 posts and 30,000 replies, then reports each reading page's time,
+# statement count, and full scans. Slow, so it is not part of check.
+test-scale:
+	FOLKWEAVE_SCALE=1 go test -count=1 -run '^TestScale$$' -v ./internal/folkweave
+
 test-race:
 	go test -race ./...
 
 test-mutations:
-	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json
+	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json
 
 check: test-suite-assets test-config test-cli
 	python3 scripts/comfy.py test-containers

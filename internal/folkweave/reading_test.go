@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPhotoViewerOrderAndPrivacy(t *testing.T) {
@@ -209,10 +210,10 @@ func TestSearchFilters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.db.Exec("UPDATE posts SET created_at=1735689599 WHERE id=?", post); err != nil {
+	if _, err = s.db.Exec("UPDATE posts SET created_at=1735689599000 WHERE id=?", post); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.db.Exec("UPDATE replies SET created_at=1735689600 WHERE id=?", reply); err != nil {
+	if _, err = s.db.Exec("UPDATE replies SET created_at=1735689600000 WHERE id=?", reply); err != nil {
 		t.Fatal(err)
 	}
 	c.signIn(t, "reader")
@@ -232,6 +233,30 @@ func TestSearchFilters(t *testing.T) {
 	for _, query := range []string{"kind=archive", "kind=post&kind=reply", "author=%00", "author=%FF", "from=2025-02-29", "from=2025-01-02&through=2025-01-01"} {
 		if response := c.request("GET", "/search?"+query, nil, nil); response.Code != http.StatusBadRequest {
 			t.Errorf("invalid filter %q returned %d", query, response.Code)
+		}
+	}
+}
+
+// Regression: the date filters compared millisecond timestamps with seconds,
+// so "through" hid every real post and "from" let every post through.
+func TestSearchDatesMatchRealTimestamps(t *testing.T) {
+	s, _, c := webFixture(t)
+	if _, err := s.CreatePost(t.Context(), 1, "Blackberry picking today", testKey(), nil); err != nil {
+		t.Fatal(err)
+	}
+	c.signIn(t, "owner")
+	today := time.Now().UTC()
+	day := func(offset int) string { return today.AddDate(0, 0, offset).Format(time.DateOnly) }
+	for query, found := range map[string]bool{
+		"q=blackberry&through=" + day(0):                      true,
+		"q=blackberry&from=" + day(0):                         true,
+		"q=blackberry&from=" + day(-1) + "&through=" + day(0): true,
+		"q=blackberry&through=" + day(-1):                     false,
+		"q=blackberry&from=" + day(1):                         false,
+	} {
+		body := c.request("GET", "/search?"+query, nil, nil).Body.String()
+		if strings.Contains(body, "Blackberry picking") != found {
+			t.Errorf("%s: found=%v, want %v", query, !found, found)
 		}
 	}
 }

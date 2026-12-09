@@ -118,7 +118,8 @@ func searchDate(day string, inclusiveEnd bool) (int64, error) {
 	if inclusiveEnd {
 		date = date.AddDate(0, 0, 1)
 	}
-	return date.Unix(), nil
+	// created_at is in milliseconds, like every Folkweave timestamp.
+	return date.UnixMilli(), nil
 }
 
 func searchBefore(raw string) (searchPosition, error) {

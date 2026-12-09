@@ -3,6 +3,7 @@ package folkweave
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -35,18 +36,84 @@ func (r Repost) URL() string {
 }
 
 func (s *Store) loadPostPhotos(ctx context.Context, p *Post) error {
-	var err error
+	posts := []Post{*p}
+	if err := s.attachMedia(ctx, posts); err != nil {
+		return err
+	}
+	*p = posts[0]
+	return nil
+}
+
+// mediaSource is the post whose photos and album card a timeline entry
+// shows: its own, or the original's for a repost of a post. Zero means none.
+func mediaSource(p Post) int64 {
 	switch {
 	case p.Repost == nil:
-		if p.Photos, err = s.photos(ctx, p.ID); err == nil {
-			p.Album, err = s.albumCard(ctx, p.ID, time.Now())
-		}
+		return p.ID
 	case p.Repost.Kind == "post" && p.Repost.Original != nil:
-		if p.Repost.Original.Photos, err = s.photos(ctx, p.Repost.PostID); err == nil {
-			p.Repost.Original.Album, err = s.albumCard(ctx, p.Repost.PostID, time.Now())
+		return p.Repost.PostID
+	}
+	return 0
+}
+
+// photoListQuery lists the photos of the posts in a JSON array. The
+// photos_listing index covers it, so SQLite never reads the photo bytes.
+const photoListQuery = `SELECT post_id,id,alt,width,height FROM photos
+ WHERE post_id IN (SELECT value FROM json_each(?)) ORDER BY post_id,position`
+
+// attachMedia fills in photos and album cards for a page of posts with one
+// query each, however many posts the page has.
+func (s *Store) attachMedia(ctx context.Context, posts []Post) error {
+	ids := make([]int64, 0, len(posts))
+	for _, p := range posts {
+		if id := mediaSource(p); id != 0 {
+			ids = append(ids, id)
 		}
 	}
-	return err
+	if len(ids) == 0 {
+		return nil
+	}
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	photos := map[int64][]Photo{}
+	rows, err := s.db.QueryContext(ctx, photoListQuery, string(list))
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var postID int64
+		var photo Photo
+		if err := rows.Scan(&postID, &photo.ID, &photo.Alt, &photo.Width, &photo.Height); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		photos[postID] = append(photos[postID], photo)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	albums, err := s.albumCards(ctx, string(list), time.Now())
+	if err != nil {
+		return err
+	}
+	for i := range posts {
+		id := mediaSource(posts[i])
+		if id == 0 {
+			continue
+		}
+		found := photos[id]
+		if found == nil {
+			found = []Photo{}
+		}
+		if posts[i].Repost == nil {
+			posts[i].Photos, posts[i].Album = found, albums[id]
+		} else {
+			posts[i].Repost.Original.Photos, posts[i].Repost.Original.Album = found, albums[id]
+		}
+	}
+	return nil
 }
 
 // CreateRepost puts a reference on the timeline. Repeating the action opens

@@ -340,19 +340,30 @@ func (s *Store) DeleteAlbumCard(ctx context.Context, postID int64) error {
 
 // albumCard returns a post's card while its link still works.
 func (s *Store) albumCard(ctx context.Context, postID int64, now time.Time) (*AlbumCard, error) {
-	card := AlbumCard{PostID: postID}
-	var expires int64
-	err := s.db.QueryRowContext(ctx, `SELECT c.url,c.title,c.file_count,c.expires_at,
+	cards, err := s.albumCards(ctx, fmt.Sprintf("[%d]", postID), now)
+	return cards[postID], err
+}
+
+// albumCards returns the working cards of the posts in ids, a JSON array.
+func (s *Store) albumCards(ctx context.Context, ids string, now time.Time) (map[int64]*AlbumCard, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT c.post_id,c.url,c.title,c.file_count,c.expires_at,
  (SELECT count(*) FROM album_card_tiles t WHERE t.post_id=c.post_id)
- FROM album_cards c WHERE c.post_id=? AND c.expires_at>?`, postID, now.UnixMilli()).Scan(&card.URL, &card.Title, &card.FileCount, &expires, &card.Tiles)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+ FROM album_cards c WHERE c.post_id IN (SELECT value FROM json_each(?)) AND c.expires_at>?`, ids, now.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
-	card.ExpiresAt = time.UnixMilli(expires).UTC()
-	return &card, nil
+	defer func() { _ = rows.Close() }()
+	cards := map[int64]*AlbumCard{}
+	for rows.Next() {
+		card := AlbumCard{}
+		var expires int64
+		if err := rows.Scan(&card.PostID, &card.URL, &card.Title, &card.FileCount, &expires, &card.Tiles); err != nil {
+			return nil, err
+		}
+		card.ExpiresAt = time.UnixMilli(expires).UTC()
+		cards[card.PostID] = &card
+	}
+	return cards, rows.Err()
 }
 
 // AlbumTile returns one copied tile while its card's link still works.

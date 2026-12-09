@@ -203,6 +203,10 @@ const postSelect = `SELECT p.id,p.body,p.created_at,p.edited_at IS NOT NULL,p.re
  LEFT JOIN users source ON source.id=coalesce(original.user_id,reply.user_id)
  LEFT JOIN post_events ev ON ev.post_id=p.id `
 
+// savedFilter keeps a viewer's saved posts. It starts from the saved list,
+// which is short, rather than walking every post to find the few saved.
+const savedFilter = " AND p.id IN (SELECT v.post_id FROM saved v WHERE v.user_id=?)"
+
 func scanPost(row scanner) (Post, error) {
 	var p Post
 	var stamp int64
@@ -252,10 +256,15 @@ func (s *Store) Posts(ctx context.Context, viewer int64, after string, saved boo
 			return PostPage{}, err
 		}
 	}
-	query := postSelect + " WHERE p.id<=? AND (?=0 OR p.id<?)"
-	args := []any{viewer, c.Anchor, c.Before, c.Before}
+	// One upper bound lets SQLite seek straight to the page, however deep.
+	upper := c.Anchor
+	if c.Before > 0 {
+		upper = min(upper, c.Before-1)
+	}
+	query := postSelect + " WHERE p.id<=?"
+	args := []any{viewer, upper}
 	if saved {
-		query += " AND EXISTS(SELECT 1 FROM saved v WHERE v.post_id=p.id AND v.user_id=?)"
+		query += savedFilter
 		args = append(args, viewer)
 	}
 	if author > 0 {
@@ -295,10 +304,8 @@ func (s *Store) loadPostPage(ctx context.Context, query string, args ...any) ([]
 	if more {
 		posts = posts[:PageSize]
 	}
-	for i := range posts {
-		if err := s.loadPostPhotos(ctx, &posts[i]); err != nil {
-			return nil, false, err
-		}
+	if err := s.attachMedia(ctx, posts); err != nil {
+		return nil, false, err
 	}
 	return posts, more, nil
 }

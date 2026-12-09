@@ -25,6 +25,14 @@ func anniversaryWindows(day time.Time, firstYear int) [][2]int64 {
 	return windows
 }
 
+// anniversaryQuery reads the posts of each earlier year's day, given as a
+// JSON list of [start, end) millisecond ranges. Each range is a search on
+// posts_created, so the page reads only those days' posts.
+const anniversaryQuery = postSelect + ` WHERE p.id IN (SELECT day.id FROM json_each(?) d
+ CROSS JOIN posts day ON day.created_at>=json_extract(d.value,'$[0]') AND day.created_at<json_extract(d.value,'$[1]')
+ WHERE day.repost_kind IS NULL) AND (?=0 OR p.id<?)
+ ORDER BY p.id DESC LIMIT ?`
+
 func (s *Store) anniversaries(ctx context.Context, viewer, before int64, day time.Time) (PostPage, error) {
 	var earliest sql.NullInt64
 	if err := s.db.QueryRowContext(ctx, `SELECT min(created_at) FROM posts`).Scan(&earliest); err != nil || !earliest.Valid {
@@ -38,10 +46,7 @@ func (s *Store) anniversaries(ctx context.Context, viewer, before int64, day tim
 	if err != nil {
 		return PostPage{}, err
 	}
-	posts, more, err := s.loadPostPage(ctx, postSelect+` WHERE p.repost_kind IS NULL AND (?=0 OR p.id<?)
- AND EXISTS (SELECT 1 FROM json_each(?) d
- WHERE p.created_at>=json_extract(d.value,'$[0]') AND p.created_at<json_extract(d.value,'$[1]'))
- ORDER BY p.id DESC LIMIT ?`, viewer, before, before, string(encoded), PageSize+1)
+	posts, more, err := s.loadPostPage(ctx, anniversaryQuery, viewer, string(encoded), before, before, PageSize+1)
 	page := PostPage{Posts: posts}
 	if err == nil && more {
 		page.Next = "/on-this-day?" + url.Values{"day": {day.Format(time.DateOnly)}, "before": {strconv.FormatInt(posts[len(posts)-1].ID, 10)}}.Encode()

@@ -162,16 +162,16 @@
   {
     "name": "pagination boundary excludes the previous last row",
     "file": "internal/folkweave/posts.go",
-    "before": "WHERE p.id<=? AND (?=0 OR p.id<?)",
-    "after": "WHERE p.id<=? AND (?=0 OR p.id<=?)",
+    "before": "upper = min(upper, c.Before-1)",
+    "after": "upper = min(upper, c.Before)",
     "package": "./internal/folkweave",
     "run": "^TestPaginationPropertyWithConcurrentInsertAndEdit$"
   },
   {
     "name": "bookmarks remain private",
     "file": "internal/folkweave/posts.go",
-    "before": "v.post_id=p.id AND v.user_id=?",
-    "after": "v.post_id=p.id AND v.user_id>=?",
+    "before": "SELECT v.post_id FROM saved v WHERE v.user_id=?",
+    "after": "SELECT v.post_id FROM saved v WHERE v.user_id>=?",
     "package": "./internal/folkweave",
     "run": "^TestRepliesSaveDeleteAndSuspension$"
   },
