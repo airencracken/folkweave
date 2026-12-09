@@ -106,16 +106,16 @@
   {
     "name": "revoked invitations cannot be redeemed",
     "file": "internal/folkweave/store.go",
-    "before": "AND revoked=0 AND expires_at>?",
-    "after": "AND revoked IN (0,1) AND expires_at>?",
+    "before": "AND revoked=0 AND (expires_at=-1 OR expires_at>?)",
+    "after": "AND revoked IN (0,1) AND (expires_at=-1 OR expires_at>?)",
     "package": "./internal/folkweave",
     "run": "^TestRevokedInvitationAndMemberPermissions$"
   },
   {
     "name": "expired invitations cannot be redeemed",
     "file": "internal/folkweave/store.go",
-    "before": "AND expires_at>? AND uses<max_uses",
-    "after": "AND expires_at>?-9999999999999 AND uses<max_uses",
+    "before": "(expires_at=-1 OR expires_at>?) AND uses<max_uses",
+    "after": "(expires_at=-1 OR expires_at>?-9999999999999) AND uses<max_uses",
     "package": "./internal/folkweave",
     "run": "^TestInvitationRedemptionAtomicAndConcurrent$"
   },
@@ -146,8 +146,8 @@
   {
     "name": "failed attachment writes roll back the entire post",
     "file": "internal/folkweave/posts.go",
-    "before": "print := postFingerprint(body, photos)\n\ttx, err := s.db.BeginTx(ctx, nil)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\tdefer tx.Rollback()",
-    "after": "print := postFingerprint(body, photos)\n\ttx, err := s.db.BeginTx(ctx, nil)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\tdefer tx.Commit()",
+    "before": "\t}\n\ttx, err := s.db.BeginTx(ctx, nil)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\tdefer tx.Rollback()\n\tif err = requireUser(ctx, tx, author, false); err != nil {",
+    "after": "\t}\n\ttx, err := s.db.BeginTx(ctx, nil)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\tdefer tx.Commit()\n\tif err = requireUser(ctx, tx, author, false); err != nil {",
     "package": "./internal/folkweave",
     "run": "^TestPostRetryIdentityAndAtomicPhotos$"
   },
