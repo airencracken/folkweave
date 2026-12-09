@@ -224,7 +224,7 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	a.refreshAlbumCard(r.Context(), postID, body)
+	a.scheduleAlbumCard(r.Context(), postID, 0, body)
 	if r.Header.Get("HX-Request") != "true" {
 		a.redirect(w, r, "/")
 		return
@@ -405,7 +405,8 @@ func (a *App) editPost(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	a.refreshAlbumCard(r.Context(), id, r.PostForm.Get("body"))
+	// A saved edit is one revision past the one the form was opened at.
+	a.scheduleAlbumCard(r.Context(), id, revision+1, r.PostForm.Get("body"))
 	a.redirect(w, r, fmt.Sprintf("/posts/%d", id))
 }
 func (a *App) deletePost(w http.ResponseWriter, r *http.Request) {

@@ -259,7 +259,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		if command == "demo" {
 			message = "Disposable demo with fictional people and photographs.\nUsername: demo\nPassword: folkweave-demo-only"
 		}
-		return serveHTTP(ctx, out, listener, *base, wizard.Wrap(app), message, app.Flush)
+		return serveHTTP(ctx, out, listener, *base, wizard.Wrap(app), message, app.Shutdown)
 	case "backup":
 		destination := f.String("output", "", "new snapshot directory")
 		limit := f.Int64("max-bytes", 5<<30, "snapshot byte limit")

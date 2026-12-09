@@ -59,6 +59,8 @@ type App struct {
 	Backups          *autobackup.Runner
 	// albums is the configured Imvault, for album link cards; nil without one.
 	albums *albumSource
+	// background fetches album cards off the request path.
+	background *backgroundWork
 }
 type requestState struct {
 	User *User
@@ -162,7 +164,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 			return nil, err
 		}
 	}
-	a := &App{albums: albums, readOnly: readOnly, store: store, config: c, base: u, templates: bound, dummyHash: dummy, resolver: clientip.Resolver{Trusted: trusted}, uploads: make(chan struct{}, 2), exports: make(chan struct{}, 1), monitor: analytics.NewMonitor(store.db)}
+	a := &App{albums: albums, background: newBackgroundWork(albumFetchWorkers, albumFetchQueue), readOnly: readOnly, store: store, config: c, base: u, templates: bound, dummyHash: dummy, resolver: clientip.Resolver{Trusted: trusted}, uploads: make(chan struct{}, 2), exports: make(chan struct{}, 1), monitor: analytics.NewMonitor(store.db)}
 	a.problems = problem.Writer{Layout: func(w http.ResponseWriter, r *http.Request, page problem.Page) error {
 		return a.renderTo(w, r, page.Status, Page{View: "error-page", Title: page.Title, Error: page.Message})
 	}}
@@ -246,6 +248,14 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.Serv
 
 // Flush writes request counts still held in memory. Call it on shutdown.
 func (a *App) Flush(ctx context.Context) error { return a.monitor.Flush(ctx) }
+
+// Shutdown stops background work, letting album cards already being fetched
+// finish until ctx ends, then writes request counts. Call it once the server
+// has stopped taking requests and before closing the store.
+func (a *App) Shutdown(ctx context.Context) error {
+	stopped := a.background.stop(ctx)
+	return errors.Join(stopped, a.monitor.Flush(ctx))
+}
 
 // countSecurity records a security event for the owner dashboard. A failure
 // to count is logged and never blocks the request.

@@ -22,6 +22,9 @@ type testClient struct {
 	app     *App
 	cookies map[string]*http.Cookie
 	ip      string
+	// async leaves background work running after a request; by default a
+	// request returns only once the album cards it started are settled.
+	async bool
 }
 
 func webFixture(t *testing.T) (*Store, *App, *testClient) {
@@ -54,6 +57,9 @@ func (c *testClient) request(method, path string, values url.Values, headers map
 	}
 	w := httptest.NewRecorder()
 	c.app.ServeHTTP(w, request)
+	if !c.async {
+		c.app.background.wait()
+	}
 	for _, cookie := range w.Result().Cookies() {
 		if cookie.MaxAge < 0 {
 			delete(c.cookies, cookie.Name)

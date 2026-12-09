@@ -41,7 +41,7 @@ func serveHTTP(ctx context.Context, out io.Writer, listener net.Listener, base s
 	flushCounts := func(ctx context.Context) {
 		if flush != nil {
 			if err := flush(ctx); err != nil {
-				slog.Warn("save request counts", "error", err)
+				slog.Warn("finish background work and save request counts", "error", err)
 			}
 		}
 	}

@@ -6,7 +6,7 @@ database that a newer one has upgraded.
 
 ## Unreleased
 
-Paste an Imvault album share link into a post and Folkweave shows the album's cover, title, and size as a card. The card lasts as long as the link: once the link expires or its owner revokes it, the post shows the plain link again and Folkweave deletes its copy. This needs Imvault in `FOLKWEAVE_APPS`; see [Comfyware connections](suite.md#imvault-album-cards).
+Paste an Imvault album share link into a post and Folkweave shows the album's cover, title, and size as a card. The card lasts as long as the link: once the link expires or its owner revokes it, the post shows the plain link again and Folkweave deletes its copy. Folkweave fetches the card in the background, so sharing never waits for Imvault, and an edit made while a card is being fetched always wins. This needs Imvault in `FOLKWEAVE_APPS`; see [Comfyware connections](suite.md#imvault-album-cards).
 
 Search's From and Through dates now work. They compared post times in the wrong unit, so Through hid every post and From kept every post.
 

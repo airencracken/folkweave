@@ -106,7 +106,7 @@
   {
     "name": "a revoked link removes the copy",
     "file": "internal/folkweave/album_cards.go",
-    "before": "case errors.Is(err, errAlbumGone):\n\t\tif err := a.store.DeleteAlbumCard(ctx, postID); err != nil {",
+    "before": "case errors.Is(err, errAlbumGone):\n\t\tif err := a.store.DeleteAlbumCard(ctx, postID, revision); err != nil {",
     "after": "case errors.Is(err, errAlbumGone):\n\t\tif err := error(nil); err != nil {",
     "package": "./internal/folkweave",
     "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
@@ -115,7 +115,7 @@
     "name": "an unreachable Imvault keeps the card",
     "file": "internal/folkweave/album_cards.go",
     "before": "\tcase err != nil:\n\t\t// Never log the link",
-    "after": "\tcase err != nil:\n\t\t_ = a.store.DeleteAlbumCard(ctx, postID)\n\t\t// Never log the link",
+    "after": "\tcase err != nil:\n\t\t_ = a.store.DeleteAlbumCard(ctx, postID, revision)\n\t\t// Never log the link",
     "package": "./internal/folkweave",
     "run": "^TestAlbumCardFallsBackToALinkWhenTheAlbumStopsBeingShared$"
   },
@@ -154,8 +154,8 @@
   {
     "name": "removing the link removes the card",
     "file": "internal/folkweave/album_cards.go",
-    "before": "\tif !ok {\n\t\tif err := a.store.DeleteAlbumCard(ctx, postID); err != nil {\n\t\t\tslog.Warn(\"remove album card\"",
-    "after": "\tif !ok {\n\t\tif err := error(nil); err != nil {\n\t\t\tslog.Warn(\"remove album card\"",
+    "before": "\t\tif revision == 0 {\n\t\t\treturn\n\t\t}\n\t\tif err := a.store.DeleteAlbumCard(ctx, postID, revision); err != nil {",
+    "after": "\t\tif revision == 0 {\n\t\t\treturn\n\t\t}\n\t\tif err := error(nil); err != nil {",
     "package": "./internal/folkweave",
     "run": "^TestAlbumLinkBecomesACollageCard$"
   },
@@ -212,6 +212,54 @@
     "file": "internal/folkweave/album_cards.go",
     "before": "if err != nil || u.Fragment != \"\" || u.User != nil {",
     "after": "if err != nil || u.RawQuery != \"\" || u.Fragment != \"\" || u.User != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumLinkBecomesACollageCard$"
+  },
+  {
+    "name": "a fetch for an old revision is not saved",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "\tif current != revision {\n\t\treturn errAlbumStale",
+    "after": "\tif false {\n\t\treturn errAlbumStale",
+    "package": "./internal/folkweave",
+    "run": "^TestAStaleAlbumFetchNeverOverwritesAnEdit$"
+  },
+  {
+    "name": "a delete for an old revision keeps the card",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "\"DELETE FROM album_cards WHERE post_id=? AND EXISTS(SELECT 1 FROM posts WHERE id=? AND revision=?)\", postID, postID, revision",
+    "after": "\"DELETE FROM album_cards WHERE post_id=? AND ?>0 AND ?>0\", postID, postID, revision",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumCardRevisionProperty$"
+  },
+  {
+    "name": "posting does not wait for Imvault",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "if !a.background.start(func(ctx context.Context) { a.fetchAlbumCard(ctx, postID) }) {",
+    "after": "if a.fetchAlbumCard(ctx, postID); false {",
+    "package": "./internal/folkweave",
+    "run": "^TestPostingReturnsBeforeImvaultAnswers$"
+  },
+  {
+    "name": "only a few fetches run at once",
+    "file": "internal/folkweave/background.go",
+    "before": "slots: make(chan struct{}, workers)",
+    "after": "slots: make(chan struct{}, workers+limit)",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumFetchesRunAFewAtATime$"
+  },
+  {
+    "name": "no new work after shutdown",
+    "file": "internal/folkweave/background.go",
+    "before": "if b.closed || b.pending >= b.limit {",
+    "after": "if b.pending >= b.limit {",
+    "package": "./internal/folkweave",
+    "run": "^TestBackgroundWorkLimitsAndRecovers$"
+  },
+  {
+    "name": "an edit removes the card at its own revision",
+    "file": "internal/folkweave/handlers.go",
+    "before": "a.scheduleAlbumCard(r.Context(), id, revision+1, r.PostForm.Get(\"body\"))",
+    "after": "a.scheduleAlbumCard(r.Context(), id, revision, r.PostForm.Get(\"body\"))",
     "package": "./internal/folkweave",
     "run": "^TestAlbumLinkBecomesACollageCard$"
   }

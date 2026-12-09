@@ -585,18 +585,18 @@ func TestAlbumCardSchemaAndAtomicity(t *testing.T) {
 		t.Fatal("setup", card, err)
 	}
 	replacement := AlbumCard{URL: "https://x.test/s/y", Title: "Replacement", FileCount: 3, ExpiresAt: time.Now().Add(time.Hour)}
-	if err := s.SaveAlbumCard(t.Context(), id, replacement, [][]byte{{1}, make([]byte, albumTileStoreLimit+1)}, time.Now()); err == nil {
+	if err := s.SaveAlbumCard(t.Context(), id, 1, replacement, [][]byte{{1}, make([]byte, albumTileStoreLimit+1)}, time.Now()); err == nil {
 		t.Fatal("an oversized tile was saved")
 	}
 	after, err := s.albumCard(t.Context(), id, time.Now())
 	if err != nil || after == nil || after.Title != card.Title || after.Tiles != 2 {
 		t.Fatal("a failed save damaged the previous card", after, err)
 	}
-	if err := s.SaveAlbumCard(t.Context(), id, replacement, make([][]byte, 5), time.Now()); err == nil {
+	if err := s.SaveAlbumCard(t.Context(), id, 1, replacement, make([][]byte, 5), time.Now()); err == nil {
 		t.Fatal("five tiles were saved")
 	}
 	replacement.ExpiresAt = time.Now().Add(-time.Second)
-	if err := s.SaveAlbumCard(t.Context(), id, replacement, nil, time.Now()); err == nil {
+	if err := s.SaveAlbumCard(t.Context(), id, 1, replacement, nil, time.Now()); err == nil {
 		t.Fatal("an expired card was saved")
 	}
 
@@ -606,7 +606,7 @@ func TestAlbumCardSchemaAndAtomicity(t *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			_ = s.SaveAlbumCard(t.Context(), id, AlbumCard{URL: "https://x.test/s/y", Title: "Race", ExpiresAt: time.Now().Add(time.Hour)}, [][]byte{{1}, {2}, {3}}, time.Now())
+			_ = s.SaveAlbumCard(t.Context(), id, 1, AlbumCard{URL: "https://x.test/s/y", Title: "Race", ExpiresAt: time.Now().Add(time.Hour)}, [][]byte{{1}, {2}, {3}}, time.Now())
 		}()
 	}
 	group.Wait()

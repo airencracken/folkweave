@@ -50,6 +50,11 @@ const (
 	// Imvault again, which is how a revoked link disappears.
 	albumCardRecheck = time.Hour
 	albumCardSweep   = 10 * time.Minute
+	// albumFetchWorkers is how many album links Folkweave asks Imvault about
+	// at once; albumFetchQueue caps how many may wait. Beyond that a new
+	// link stays a plain link, which an edit can retry.
+	albumFetchWorkers = 2
+	albumFetchQueue   = 32
 )
 
 // AlbumCard is the stored copy of what an Imvault share link showed.
@@ -300,9 +305,16 @@ func cardText(value string, limit int) string {
 	return value
 }
 
+// errAlbumStale means the post changed after its card was fetched, so the
+// fetch result describes text the post no longer has.
+var errAlbumStale = errors.New("the post changed while its album card was fetched")
+
 // SaveAlbumCard replaces a post's card in one transaction, so a reader never
-// sees a card with another version's tiles.
-func (s *Store) SaveAlbumCard(ctx context.Context, postID int64, card AlbumCard, tiles [][]byte, now time.Time) error {
+// sees a card with another version's tiles. revision is the post revision
+// whose text named the link; if the post has been edited since, nothing is
+// saved and errAlbumStale is returned, so a slow fetch can never overwrite
+// what a newer edit decided.
+func (s *Store) SaveAlbumCard(ctx context.Context, postID, revision int64, card AlbumCard, tiles [][]byte, now time.Time) error {
 	if len(tiles) > ui.CollageMaxTiles || card.URL == "" || card.Title == "" || !card.ExpiresAt.After(now) {
 		return ErrInvalid
 	}
@@ -311,18 +323,15 @@ func (s *Store) SaveAlbumCard(ctx context.Context, postID int64, card AlbumCard,
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := currentRevision(ctx, tx, postID, revision); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM album_cards WHERE post_id=?", postID); err != nil {
 		return err
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO album_cards(post_id,url,title,file_count,expires_at,checked_at)
- SELECT id,?,?,?,?,? FROM posts WHERE id=? AND repost_kind IS NULL`, card.URL, card.Title, card.FileCount, card.ExpiresAt.UnixMilli(), now.UnixMilli(), postID)
-	if err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO album_cards(post_id,url,title,file_count,expires_at,checked_at) VALUES(?,?,?,?,?,?)`,
+		postID, card.URL, card.Title, card.FileCount, card.ExpiresAt.UnixMilli(), now.UnixMilli()); err != nil {
 		return err
-	}
-	if n, err := result.RowsAffected(); err != nil {
-		return err
-	} else if n != 1 {
-		return sql.ErrNoRows
 	}
 	for i, tile := range tiles {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO album_card_tiles(post_id,position,data) VALUES(?,?,?)", postID, i, tile); err != nil {
@@ -332,9 +341,27 @@ func (s *Store) SaveAlbumCard(ctx context.Context, postID int64, card AlbumCard,
 	return tx.Commit()
 }
 
-// DeleteAlbumCard removes a post's card and its copied tiles.
-func (s *Store) DeleteAlbumCard(ctx context.Context, postID int64) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM album_cards WHERE post_id=?", postID)
+// currentRevision checks, inside tx, that the post can have a card and is
+// still at revision. A missing post is sql.ErrNoRows.
+func currentRevision(ctx context.Context, tx *sql.Tx, postID, revision int64) error {
+	var current int64
+	var repost bool
+	if err := tx.QueryRowContext(ctx, "SELECT revision,repost_kind IS NOT NULL FROM posts WHERE id=?", postID).Scan(&current, &repost); err != nil {
+		return err
+	}
+	if repost {
+		return sql.ErrNoRows
+	}
+	if current != revision {
+		return errAlbumStale
+	}
+	return nil
+}
+
+// DeleteAlbumCard removes a post's card and its copied tiles, if the post is
+// still at revision.
+func (s *Store) DeleteAlbumCard(ctx context.Context, postID, revision int64) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM album_cards WHERE post_id=? AND EXISTS(SELECT 1 FROM posts WHERE id=? AND revision=?)", postID, postID, revision)
 	return err
 }
 
@@ -384,13 +411,15 @@ func (s *Store) expireAlbumCards(ctx context.Context, now time.Time) (int64, err
 }
 
 type staleAlbumCard struct {
-	postID int64
-	url    string
+	postID, revision int64
+	url              string
 }
 
-// staleAlbumCards lists cards that have not been confirmed recently.
+// staleAlbumCards lists cards that have not been confirmed recently, with
+// the revision of the post they were made for.
 func (s *Store) staleAlbumCards(ctx context.Context, before time.Time, limit int) ([]staleAlbumCard, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT post_id,url FROM album_cards WHERE checked_at<? ORDER BY checked_at LIMIT ?", before.UnixMilli(), limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT c.post_id,p.revision,c.url FROM album_cards c JOIN posts p ON p.id=c.post_id
+ WHERE c.checked_at<? ORDER BY c.checked_at LIMIT ?`, before.UnixMilli(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -398,7 +427,7 @@ func (s *Store) staleAlbumCards(ctx context.Context, before time.Time, limit int
 	var stale []staleAlbumCard
 	for rows.Next() {
 		var card staleAlbumCard
-		if err := rows.Scan(&card.postID, &card.url); err != nil {
+		if err := rows.Scan(&card.postID, &card.revision, &card.url); err != nil {
 			return nil, err
 		}
 		stale = append(stale, card)
@@ -406,32 +435,63 @@ func (s *Store) staleAlbumCards(ctx context.Context, before time.Time, limit int
 	return stale, rows.Err()
 }
 
-// refreshAlbumCard makes a post's card match its text: a card for the first
-// album link on the configured Imvault, or none. A failure to reach Imvault
-// keeps whatever card the post had; a link Imvault refuses removes it.
-func (a *App) refreshAlbumCard(ctx context.Context, postID int64, body string) {
-	link, code, ok := a.albums.shareCode(body)
-	if !ok {
-		if err := a.store.DeleteAlbumCard(ctx, postID); err != nil {
+// scheduleAlbumCard makes a post's card follow text just saved at revision.
+// Text with no album link loses its card at once. Text with one gets its card
+// fetched in the background, so the member never waits on Imvault; revision
+// zero means a new post, which has no card to remove.
+func (a *App) scheduleAlbumCard(ctx context.Context, postID, revision int64, body string) {
+	if _, _, ok := a.albums.shareCode(body); !ok {
+		if revision == 0 {
+			return
+		}
+		if err := a.store.DeleteAlbumCard(ctx, postID, revision); err != nil {
 			slog.Warn("remove album card", "post", postID, "error", err)
 		}
 		return
 	}
-	a.updateAlbumCard(ctx, postID, link, code)
+	if !a.background.start(func(ctx context.Context) { a.fetchAlbumCard(ctx, postID) }) {
+		slog.Warn("skipped an album card: too many are being fetched", "post", postID)
+	}
 }
 
-func (a *App) updateAlbumCard(ctx context.Context, postID int64, link, code string) {
+// fetchAlbumCard makes a post's card match its current text: a card for the
+// first album link on the configured Imvault, or none. It reads the text and
+// revision together and saves only if the revision is unchanged, so an edit
+// made while Imvault is answering always wins.
+func (a *App) fetchAlbumCard(ctx context.Context, postID int64) {
+	var body string
+	var revision int64
+	err := a.store.db.QueryRowContext(ctx, "SELECT body,revision FROM posts WHERE id=? AND repost_kind IS NULL", postID).Scan(&body, &revision)
+	if errors.Is(err, sql.ErrNoRows) {
+		return
+	}
+	if err != nil {
+		slog.Warn("read post for album card", "post", postID, "error", err)
+		return
+	}
+	link, code, ok := a.albums.shareCode(body)
+	if !ok {
+		if err := a.store.DeleteAlbumCard(ctx, postID, revision); err != nil {
+			slog.Warn("remove album card", "post", postID, "error", err)
+		}
+		return
+	}
+	a.updateAlbumCard(ctx, postID, revision, link, code)
+}
+
+func (a *App) updateAlbumCard(ctx context.Context, postID, revision int64, link, code string) {
 	card, tiles, err := a.albums.fetch(ctx, link, code)
 	switch {
 	case errors.Is(err, errAlbumGone):
-		if err := a.store.DeleteAlbumCard(ctx, postID); err != nil {
+		if err := a.store.DeleteAlbumCard(ctx, postID, revision); err != nil {
 			slog.Warn("remove album card", "post", postID, "error", err)
 		}
 	case err != nil:
 		// Never log the link: it is a credential for the album.
 		slog.Warn("fetch album card", "post", postID, "error", err)
 	default:
-		if err := a.store.SaveAlbumCard(ctx, postID, card, tiles, a.albums.now()); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		err := a.store.SaveAlbumCard(ctx, postID, revision, card, tiles, a.albums.now())
+		if err != nil && !errors.Is(err, sql.ErrNoRows) && !errors.Is(err, errAlbumStale) {
 			slog.Warn("save album card", "post", postID, "error", err)
 		}
 	}
@@ -458,12 +518,12 @@ func (a *App) SweepAlbumCards(ctx context.Context) error {
 		}
 		link, code, ok := a.albums.shareCode(card.url)
 		if !ok {
-			if err := a.store.DeleteAlbumCard(ctx, card.postID); err != nil {
+			if err := a.store.DeleteAlbumCard(ctx, card.postID, card.revision); err != nil {
 				return err
 			}
 			continue
 		}
-		a.updateAlbumCard(ctx, card.postID, link, code)
+		a.updateAlbumCard(ctx, card.postID, card.revision, link, code)
 	}
 	return nil
 }

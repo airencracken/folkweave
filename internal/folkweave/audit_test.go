@@ -28,7 +28,7 @@ func countPageStatements(t *testing.T, posts int, paths ...string) map[string]in
 			t.Fatal(err)
 		}
 		if i%3 == 0 {
-			if err := s.SaveAlbumCard(testContext, id, AlbumCard{URL: "https://photos.example.org/s/x", Title: "Album", ExpiresAt: time.Now().Add(time.Hour)}, [][]byte{{1}}, time.Now()); err != nil {
+			if err := s.SaveAlbumCard(testContext, id, 1, AlbumCard{URL: "https://photos.example.org/s/x", Title: "Album", ExpiresAt: time.Now().Add(time.Hour)}, [][]byte{{1}}, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}

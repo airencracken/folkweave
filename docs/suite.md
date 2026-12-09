@@ -27,9 +27,16 @@ working. A link to any other address stays a plain link.
 
 - When the post is published or edited, Folkweave asks the configured Imvault
   address for the link's summary and up to four cover thumbnails. It sends no
-  cookies or account details, follows no redirects, and waits at most five
+  cookies or account details, follows no redirects, and gives up after five
   seconds. It takes only the path from the thumbnail addresses in Imvault's
   reply, so it never contacts any other host.
+- This happens in the background, so sharing never waits for Imvault. The card
+  appears when Imvault has answered, usually within a second; reload the page
+  to see it. Folkweave asks about at most two links at once and keeps up to 32
+  waiting; past that, a link stays plain until the post is edited. If the post
+  is edited while Imvault is answering, the answer is thrown away and the
+  edited text decides the card. On shutdown, Folkweave lets fetches already
+  under way finish while the server stops, then cancels the rest.
 - The thumbnails are decoded and saved again as small JPEGs, so only pixels are
   kept. Members load them from Folkweave, never from Imvault, and only while
   signed in.
