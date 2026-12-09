@@ -206,7 +206,12 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	_, err := a.store.CreatePost(r.Context(), state(r).User.ID, body, key, photos)
+	event, err := parseEvent(r.PostForm, preferredTimezone(r))
+	if err != nil {
+		a.postError(w, r, body, key, "Enter an event title and a valid start and end time in your time zone.")
+		return
+	}
+	_, err = a.store.createPost(r.Context(), state(r).User.ID, body, key, photos, event)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) {
 			message := "Write something or attach a photo. Posts can have up to 10,000 characters."
@@ -388,7 +393,13 @@ func (a *App) editPost(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, ErrInvalid)
 		return
 	}
-	err = a.store.EditPost(r.Context(), state(r).User.ID, id, revision, r.PostForm.Get("body"))
+	event, err := parseEvent(r.PostForm, preferredTimezone(r))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	updateEvent := r.PostForm.Has("event_title")
+	err = a.store.editPost(r.Context(), state(r).User.ID, id, revision, r.PostForm.Get("body"), event, updateEvent)
 	if err != nil {
 		a.fail(w, r, err)
 		return

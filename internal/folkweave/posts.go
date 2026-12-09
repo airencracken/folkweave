@@ -2,6 +2,7 @@ package folkweave
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
@@ -57,6 +58,7 @@ type Post struct {
 	ReplyCount int       `json:"reply_count"`
 	Saved      bool      `json:"saved"`
 	Replies    []Reply   `json:"replies,omitempty"`
+	Event      *Event    `json:"event,omitempty"`
 	Repost     *Repost   `json:"repost,omitempty"`
 }
 
@@ -111,8 +113,12 @@ func postFingerprint(body string, photos []Photo) string {
 }
 
 func (s *Store) CreatePost(ctx context.Context, author int64, body, key string, photos []Photo) (int64, error) {
+	return s.createPost(ctx, author, body, key, photos, nil)
+}
+
+func (s *Store) createPost(ctx context.Context, author int64, body, key string, photos []Photo, event *Event) (int64, error) {
 	body = strings.TrimSpace(body)
-	if !validText(body, MaxPostCharacters, true) || !validToken(key) || len(photos) > MaxPhotos || (body == "" && len(photos) == 0) {
+	if !validText(body, MaxPostCharacters, true) || !validToken(key) || len(photos) > MaxPhotos || (body == "" && len(photos) == 0 && event == nil) || (event != nil && !event.valid()) {
 		return 0, ErrInvalid
 	}
 	for _, p := range photos {
@@ -121,6 +127,10 @@ func (s *Store) CreatePost(ctx context.Context, author int64, body, key string, 
 		}
 	}
 	print := postFingerprint(body, photos)
+	if event != nil {
+		print = fingerprint([]byte(print), []byte(event.Title), []byte(event.Place),
+			[]byte(event.Start.UTC().Format(time.RFC3339)), []byte(event.End.UTC().Format(time.RFC3339)))
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -152,6 +162,12 @@ func (s *Store) CreatePost(ctx context.Context, author int64, body, key string, 
 	if err != nil {
 		return 0, err
 	}
+	if event != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO post_events(post_id,uid,title,place,starts,ends) VALUES(?,?,?,?,?,?)",
+			id, rand.Text(), event.Title, event.Place, event.Start.Unix(), event.End.Unix()); err != nil {
+			return 0, err
+		}
+	}
 	for i, p := range photos {
 		secret, err := newPhotoID()
 		if err != nil {
@@ -173,19 +189,30 @@ const postSelect = `SELECT p.id,p.body,p.created_at,p.edited_at IS NOT NULL,p.re
  (SELECT count(*) FROM replies r WHERE r.post_id=p.id),
  EXISTS(SELECT 1 FROM saved s WHERE s.post_id=p.id AND s.user_id=?),
  coalesce(p.repost_kind,''),coalesce(original.id,reply.post_id,0),coalesce(reply.id,0),
- coalesce(source.id,0),coalesce(source.name,''),coalesce(original.body,reply.body,'')
+ coalesce(source.id,0),coalesce(source.name,''),coalesce(original.body,reply.body,''),
+ coalesce(ev.uid,''),coalesce(ev.title,''),coalesce(ev.place,''),coalesce(ev.starts,0),coalesce(ev.ends,0),
+ (SELECT count(*) FROM event_rsvps rs JOIN users member ON member.id=rs.user_id WHERE rs.post_id=ev.post_id AND rs.response='going' AND member.disabled=0),
+ (SELECT count(*) FROM event_rsvps rs JOIN users member ON member.id=rs.user_id WHERE rs.post_id=ev.post_id AND rs.response='maybe' AND member.disabled=0),
+ coalesce((SELECT response FROM event_rsvps rs WHERE rs.post_id=ev.post_id AND rs.user_id=?1),'')
  FROM posts p JOIN users u ON u.id=p.user_id
  LEFT JOIN posts original ON original.id=p.repost_post_id
  LEFT JOIN replies reply ON reply.id=p.repost_reply_id
- LEFT JOIN users source ON source.id=coalesce(original.user_id,reply.user_id) `
+ LEFT JOIN users source ON source.id=coalesce(original.user_id,reply.user_id)
+ LEFT JOIN post_events ev ON ev.post_id=p.id `
 
 func scanPost(row scanner) (Post, error) {
 	var p Post
 	var stamp int64
 	var share Repost
 	var original RepostOriginal
+	var event Event
+	var starts, ends int64
 	err := row.Scan(&p.ID, &p.Body, &stamp, &p.Edited, &p.Revision, &p.Author.ID, &p.Author.Username, &p.Author.Name, &p.Author.Bio, &p.Author.Role, &p.Author.Disabled, &p.ReplyCount, &p.Saved,
-		&share.Kind, &share.PostID, &share.ReplyID, &original.AuthorID, &original.AuthorName, &original.Body)
+		&share.Kind, &share.PostID, &share.ReplyID, &original.AuthorID, &original.AuthorName, &original.Body, &event.UID, &event.Title, &event.Place, &starts, &ends, &event.Going, &event.Maybe, &event.Response)
+	if event.UID != "" {
+		event.Start, event.End = time.Unix(starts, 0).UTC(), time.Unix(ends, 0).UTC()
+		p.Event = &event
+	}
 	p.Created = time.UnixMilli(stamp)
 	p.Photos = []Photo{}
 	if share.Kind != "" {
@@ -397,8 +424,12 @@ func (s *Store) SavePost(ctx context.Context, user, post int64, save bool) error
 	return tx.Commit()
 }
 func (s *Store) EditPost(ctx context.Context, actor, id, revision int64, body string) error {
+	return s.editPost(ctx, actor, id, revision, body, nil, false)
+}
+
+func (s *Store) editPost(ctx context.Context, actor, id, revision int64, body string, event *Event, updateEvent bool) error {
 	body = strings.TrimSpace(body)
-	if !validText(body, MaxPostCharacters, true) {
+	if !validText(body, MaxPostCharacters, true) || event != nil && !event.valid() {
 		return ErrInvalid
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -411,14 +442,15 @@ func (s *Store) EditPost(ctx context.Context, actor, id, revision int64, body st
 	}
 	var owner int64
 	var photos int
-	var repost bool
-	if err = tx.QueryRowContext(ctx, "SELECT user_id,(SELECT count(*) FROM photos WHERE post_id=posts.id),repost_kind IS NOT NULL FROM posts WHERE id=?", id).Scan(&owner, &photos, &repost); err != nil {
+	var repost, hasEvent bool
+	if err = tx.QueryRowContext(ctx, `SELECT user_id,(SELECT count(*) FROM photos WHERE post_id=posts.id),repost_kind IS NOT NULL,
+		EXISTS(SELECT 1 FROM post_events WHERE post_id=posts.id) FROM posts WHERE id=?`, id).Scan(&owner, &photos, &repost, &hasEvent); err != nil {
 		return err
 	}
 	if owner != actor || repost {
 		return ErrForbidden
 	}
-	if body == "" && photos == 0 {
+	if body == "" && photos == 0 && !(updateEvent && event != nil || !updateEvent && hasEvent) {
 		return ErrInvalid
 	}
 	res, err := tx.ExecContext(ctx, "UPDATE posts SET body=?,edited_at=?,revision=revision+1 WHERE id=? AND revision=?", body, time.Now().UnixMilli(), id, revision)
@@ -427,6 +459,18 @@ func (s *Store) EditPost(ctx context.Context, actor, id, revision int64, body st
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return ErrConflict
+	}
+	if updateEvent {
+		if event == nil {
+			_, err = tx.ExecContext(ctx, "DELETE FROM post_events WHERE post_id=?", id)
+		} else {
+			_, err = tx.ExecContext(ctx, `INSERT INTO post_events(post_id,uid,title,place,starts,ends) VALUES(?,?,?,?,?,?)
+ ON CONFLICT(post_id) DO UPDATE SET title=excluded.title,place=excluded.place,starts=excluded.starts,ends=excluded.ends`,
+				id, rand.Text(), event.Title, event.Place, event.Start.Unix(), event.End.Unix())
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

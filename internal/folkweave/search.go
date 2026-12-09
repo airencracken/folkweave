@@ -169,9 +169,11 @@ func (s *Store) search(ctx context.Context, viewer int64, filter searchFilter, b
 WITH eligible_posts AS NOT MATERIALIZED (
  SELECT p.* FROM posts p WHERE (?=0 OR EXISTS (SELECT 1 FROM saved WHERE user_id=? AND post_id=p.id))
 ), hits(stamp,post_id,kind,reply_id,position,photo_id,author,body) AS (
- SELECT p.created_at,p.id,0,0,0,'',u.name,p.body
+ SELECT p.created_at,p.id,0,0,0,'',u.name,
+        trim(coalesce(ev.title || char(10) || ev.place || char(10),'') || p.body)
  FROM eligible_posts p JOIN users u ON p.user_id=u.id
- WHERE p.repost_kind IS NULL AND instr(folkweave_lower(p.body),?)
+ LEFT JOIN post_events ev ON ev.post_id=p.id
+ WHERE p.repost_kind IS NULL AND instr(folkweave_lower(coalesce(ev.title || char(10) || ev.place || char(10),'') || p.body),?)
  UNION ALL
  SELECT r.created_at,r.post_id,1,r.id,0,'',u.name,r.body
  FROM replies r JOIN users u ON r.user_id=u.id JOIN eligible_posts p ON p.id=r.post_id

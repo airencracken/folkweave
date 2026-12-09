@@ -1,5 +1,13 @@
 [
   {
+    "name": "members can change an existing RSVP",
+    "file": "internal/folkweave/events.go",
+    "before": "ON CONFLICT(post_id,user_id) DO UPDATE SET response=excluded.response",
+    "after": "ON CONFLICT(post_id,user_id) DO NOTHING",
+    "package": "./internal/folkweave",
+    "run": "^TestEventPostRSVPAndCalendarRespectMembership$"
+  },
+  {
     "name": "On this day excludes the selected year",
     "file": "internal/folkweave/anniversaries.go",
     "before": "year < day.Year()",

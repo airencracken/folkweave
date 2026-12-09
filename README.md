@@ -64,6 +64,7 @@ before you invite anyone.
 
 - Join with an invitation link and see the group's earlier posts.
 - Post short or long text, links, and up to ten photos with descriptions.
+- Expand **Add an event** in the composer to share a date, time, and place. Members can RSVP and download a calendar file. Event times use your account time zone. Edit the original post to update the plan.
 - Open a photo and browse the rest of that post's photos in order.
 - Search posts, replies, and photo descriptions by keyword, author, date
   range, or kind. Date filters include both endpoints and use UTC.

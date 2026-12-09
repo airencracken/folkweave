@@ -139,7 +139,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	functions := template.FuncMap{"themePicker": ui.ThemePicker, "photoLimit": func() string { return ui.Size(MaxPhotoBytes) }, "photoBytes": func() int64 { return MaxPhotoBytes }, "photoCount": func() int { return MaxPhotos }, "photoNumber": func(index int) int { return index + 1 }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "linkify": linkify, "canEdit": func(u *User, p Post) bool { return u != nil && u.ID == p.Author.ID && p.Repost == nil }, "canDelete": func(u *User, id int64) bool { return u != nil && (u.Owner() || u.ID == id) }}
+	functions := template.FuncMap{"eventInputTime": eventInputTime, "themePicker": ui.ThemePicker, "photoLimit": func() string { return ui.Size(MaxPhotoBytes) }, "photoBytes": func() int64 { return MaxPhotoBytes }, "photoCount": func() int { return MaxPhotos }, "photoNumber": func(index int) int { return index + 1 }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "linkify": linkify, "canEdit": func(u *User, p Post) bool { return u != nil && u.ID == p.Author.ID && p.Repost == nil }, "canDelete": func(u *User, id int64) bool { return u != nil && (u.Owner() || u.ID == id) }}
 	functions["photoGallery"] = func(id int64, photos []Photo) photoGallery { return photoGallery{PostID: id, Photos: photos} }
 	functions["photoViewURL"] = photoViewURL
 	functions["readingLink"] = readingLink
@@ -169,6 +169,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 		mux.HandleFunc("GET /{$}", a.timeline)
 		mux.HandleFunc("GET /search", a.search)
 		mux.HandleFunc("GET /posts/{id}", a.post)
+		mux.HandleFunc("GET /posts/{id}/event.ics", a.downloadEvent)
 		mux.HandleFunc("GET /posts/{id}/photos/{photo}", a.viewPhoto)
 		mux.HandleFunc("GET /photos/{id}", a.photo)
 		mux.HandleFunc("GET /people", a.people)
@@ -192,6 +193,8 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("GET /updates", a.private(a.updates))
 	mux.HandleFunc("POST /posts", a.private(a.createPost))
 	mux.HandleFunc("GET /posts/{id}", a.private(a.post))
+	mux.HandleFunc("GET /posts/{id}/event.ics", a.private(a.downloadEvent))
+	mux.HandleFunc("POST /posts/{id}/rsvp", a.private(a.eventResponse))
 	mux.HandleFunc("GET /posts/{id}/edit", a.private(a.editForm))
 	mux.HandleFunc("POST /posts/{id}/edit", a.private(a.editPost))
 	mux.HandleFunc("POST /posts/{id}/delete", a.private(a.deletePost))

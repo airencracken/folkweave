@@ -214,3 +214,9 @@ details p { margin-top: 10px; }
 .search-results .body-text { margin: .4rem 0 0; }
 .sample-note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; margin-bottom: 1.5rem; padding: .8rem 1rem; background: var(--soft); border-radius: var(--comfy-radius-small); }
 .sample-note p { margin: 0; }
+
+.event-fields { margin-block: .85rem; }
+.event-fields[open] summary { margin-bottom: .75rem; }
+.post-event { margin-block: 1rem; padding: .85rem 1rem; border: 1px solid var(--comfy-border); border-radius: .6rem; }
+.event-response { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+.event-response button[aria-pressed="true"] { text-decoration: underline; font-weight: 700; }

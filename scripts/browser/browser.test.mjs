@@ -487,3 +487,23 @@ for (const javascript of [true, false]) {
     }
   });
 }
+
+test('members can post an event and RSVP without JavaScript', async () => {
+  const context = await browser.newContext({ storageState: signedInState, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.getByText('Add an event', {exact:true}).click();
+    await page.getByLabel('Event name', {exact:true}).fill('Radio club picnic');
+    await page.getByLabel('Place', {exact:true}).fill('City park');
+    await page.getByLabel('Starts', {exact:true}).fill('2028-10-18T14:30');
+    await page.getByRole('button', {name:'Share',exact:true}).click();
+    const event = page.locator('.post-event').filter({has: page.getByRole('heading', {name:'Radio club picnic',exact:true})});
+    await event.getByRole('button', {name:'Going',exact:true}).click();
+    await event.getByText('1 going · 0 maybe', {exact:true}).waitFor();
+    const ics = await context.request.get(new URL(await event.getByRole('link', {name:'Add to calendar'}).getAttribute('href'), origin).href);
+    assert.match(await ics.text(), /SUMMARY:Radio club picnic/);
+  } finally {
+    await context.close();
+  }
+});
