@@ -507,3 +507,42 @@ test('members can post an event and RSVP without JavaScript', async () => {
     await context.close();
   }
 });
+
+for (const javascript of [true, false]) {
+  test(`share a poll, vote, and change the vote with JavaScript ${javascript ? 'on' : 'off'}`, async () => {
+    for (const [width, colorScheme] of [[320, 'light'], [1280, 'dark']]) {
+      const context = await browser.newContext({ storageState: signedInState, javaScriptEnabled: javascript, viewport: { width, height: 1000 }, colorScheme });
+      try {
+        const page = await context.newPage();
+        const errors = []; page.on('pageerror', error => errors.push(error.message));
+        if (javascript) await page.addInitScript(() => { window.cspViolations = []; document.addEventListener('securitypolicyviolation', event => window.cspViolations.push(event.violatedDirective)); });
+        await page.goto(origin + '/');
+        const question = `Where shall we walk on Sunday? ${javascript}-${width}`;
+        await act(page.getByText('Add a poll', { exact: true }), 'click');
+        await act(page.getByLabel('Poll question', { exact: true }), 'fill', question);
+        await act(page.getByLabel('Choices', { exact: true }), 'fill', 'Along the river\nUp to the beacon\nRound the reservoir');
+        await act(page.getByRole('button', { name: 'Share', exact: true }), 'click');
+        const poll = page.locator('.post-poll').filter({ hasText: question });
+        await poll.waitFor();
+        await poll.getByText('Votes are not anonymous', { exact: false }).waitFor();
+        await act(poll.getByLabel('Up to the beacon', { exact: true }), 'check');
+        await act(poll.getByRole('button', { name: 'Vote', exact: true }), 'click');
+        const fresh = page.locator('.post-poll').filter({ hasText: question });
+        await fresh.getByText('1 vote, 100%', { exact: true }).waitFor();
+        await fresh.getByText('Chosen by Ari', { exact: false }).waitFor();
+        await act(fresh.getByLabel('Along the river', { exact: true }), 'check');
+        await act(fresh.getByRole('button', { name: 'Change vote', exact: true }), 'click');
+        const changed = page.locator('.post-poll').filter({ hasText: question });
+        await changed.locator('li').filter({ hasText: 'Along the river' }).getByText('1 vote, 100%', { exact: true }).waitFor();
+        assert.equal(await changed.locator('li').filter({ hasText: 'Up to the beacon' }).getByText('0 votes, 0%', { exact: true }).count(), 1);
+        await changed.scrollIntoViewIfNeeded();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'horizontal overflow');
+        assert.deepEqual(errors, [], 'browser exceptions');
+        if (javascript) assert.deepEqual(await page.evaluate(() => window.cspViolations), [], 'CSP violations');
+        await changed.screenshot({ path: root + `dist/screenshots/poll-${javascript}-${width}-${colorScheme}.png` });
+      } finally {
+        await context.close();
+      }
+    }
+  });
+}

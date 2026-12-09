@@ -46,7 +46,7 @@ func (s *Store) anniversaries(ctx context.Context, viewer, before int64, day tim
 	if err != nil {
 		return PostPage{}, err
 	}
-	posts, more, err := s.loadPostPage(ctx, anniversaryQuery, viewer, string(encoded), before, before, PageSize+1)
+	posts, more, err := s.loadPostPage(ctx, viewer, anniversaryQuery, viewer, string(encoded), before, before, PageSize+1)
 	page := PostPage{Posts: posts}
 	if err == nil && more {
 		page.Next = "/on-this-day?" + url.Values{"day": {day.Format(time.DateOnly)}, "before": {strconv.FormatInt(posts[len(posts)-1].ID, 10)}}.Encode()

@@ -10,7 +10,7 @@
 {{else if eq .View "post"}}<a class="back" href="{{.ReadingBack.URL}}">{{.ReadingBack.Label}}</a>{{template "article" .}}{{if and .User (eq .User.Role "owner")}}<form method="post" action="{{readingLink (printf "%s/pin" .Post.URL) .ReadingBack.URL}}" hx-boost="false">{{template "csrf" .}}<button class="button secondary" type="submit" name="pin" value="{{not .PostPinned}}">{{if .PostPinned}}Unpin from timeline{{else}}Pin to timeline{{end}}</button></form>{{end}}{{template "discussion-follow" .}}{{template "discussion" .}}
 {{else if eq .View "search"}}{{template "search-page" .}}
 {{else if eq .View "photo"}}{{template "photo-viewer" .Photo}}
-{{else if eq .View "edit"}}<a class="back" href="{{.Post.URL}}">Back to your post</a><section class="panel"><h1>Edit your post</h1>{{template "error" .}}<form method="post" action="{{.Post.URL}}/edit">{{template "csrf" .}}<input type="hidden" name="revision" value="{{.Post.Revision}}"><label for="edit-body">Post text</label><textarea id="edit-body" name="body" rows="8" maxlength="10000">{{.Body}}</textarea>{{template "event-fields" .}}<p class="muted">Photos stay attached. Editing keeps this post in its original place.</p><button>Save changes</button></form></section>
+{{else if eq .View "edit"}}<a class="back" href="{{.Post.URL}}">Back to your post</a><section class="panel"><h1>Edit your post</h1>{{template "error" .}}<form method="post" action="{{.Post.URL}}/edit">{{template "csrf" .}}<input type="hidden" name="revision" value="{{.Post.Revision}}"><label for="edit-body">Post text</label><textarea id="edit-body" name="body" rows="8" maxlength="10000">{{.Body}}</textarea>{{template "event-fields" .}}<p class="muted">Photos stay attached.{{if .Post.Poll}} The poll and its votes stay as they are.{{end}} Editing keeps this post in its original place.</p><button>Save changes</button></form></section>
 {{else if eq .View "people"}}{{template "people" .}}{{else if eq .View "person"}}<a class="back" href="/people">All members</a><div class="page-heading"><div><h1>{{.Name}}</h1><p class="body-text">{{.Bio}}</p></div></div>{{template "feed" .}}
 {{else if eq .View "two-factor"}}<section class="panel"><h1>{{.Title}}</h1>{{.FactorContent}}</section>
 {{else if eq .View "account"}}{{template "account" .}}{{else if eq .View "invitations"}}{{template "invitations" .}}{{else if eq .View "metrics"}}{{template "metrics" .}}{{else if eq .View "settings"}}{{template "settings" .}}{{else}}<section class="panel"><h1>{{.Title}}</h1>{{template "error" .}}<p><a href="/">Back home</a></p></section>{{end}}
@@ -26,6 +26,7 @@
 <div class="photo-drafts"><template x-for="photo in photos" :key="photo.id"><div class="photo-draft"><img :src="photo.preview" alt="Selected photo preview"><div><label :for="photo.inputID">Photo description</label><input :id="photo.inputID" name="photo_alt" :value="photo.alt" @input="describe(photo.id, $event.target.value)" maxlength="1000" placeholder="What is in this photograph?"><div class="draft-actions"><button type="button" class="text-button" @click="move(photo.id, -1)">Earlier</button><button type="button" class="text-button" @click="move(photo.id, 1)">Later</button><button type="button" class="text-button" @click="remove(photo.id)">Remove</button></div></div></div></template></div>
 <noscript><details><summary>Add photo descriptions</summary><div class="fallback-descriptions">{{range photoCount}}<label>Photo {{photoNumber .}} description<input name="photo_alt" maxlength="1000"></label>{{end}}</div></details></noscript>
 {{template "event-fields" .}}
+{{template "poll-fields" .}}
 <div class="composer-footer"><span class="audience">Sharing with <strong>everyone here</strong></span><button type="submit">Share</button></div></form></section>{{end}}
 
 {{define "updates"}}{{if .OOB}}<a class="new-posts" href="/" hx-get="/" hx-target="#feed" hx-swap="outerHTML">New posts are here · Show them</a>{{end}}{{end}}
@@ -63,6 +64,7 @@
         {{if .Response}}<button class="text-button" name="response" value="">Clear RSVP</button>{{end}}
       </form>{{end}}
     </section>{{end}}
+    {{template "poll" .}}
     {{template "post-photos" (photoGallery .Post.ID .Post.Photos)}}
   {{end}}
   <footer class="post-footer">
@@ -81,6 +83,7 @@
       <a class="repost-link" href="{{listPostLink .URL $.ReadingList (printf "post-%d" $.Post.ID)}}">Original {{.Kind}}</a></div>
     {{if .Original.Body}}<div class="body-text">{{linkify .Original.Body}}</div>{{end}}
     {{with .Original.Album}}{{template "album-card" .}}{{end}}
+    {{with .Original.Poll}}<p class="repost-poll">Poll: {{.Question}} · <a href="{{listPostLink (printf "/posts/%d#poll-%d" $.Post.Repost.PostID $.Post.Repost.PostID) $.ReadingList (printf "post-%d" $.Post.ID)}}">{{if .Closed}}See the results{{else}}Vote on the original{{end}}</a></p>{{end}}
     {{template "post-photos" (photoGallery .PostID .Original.Photos)}}
   </div>{{else}}<p class="muted">The original {{.Kind}} was removed.</p>{{end}}{{end}}
 {{end}}
@@ -123,3 +126,24 @@
 <p class="muted">Times use {{.TimezoneControl.Name}}. Leave the end blank for a one-hour event.{{if .Post.Event}} Clear the event fields to remove the event and its RSVPs.{{end}}</p>
 </details>{{end}}
 {{define "album-card"}}<a class="album-card comfy-collage-host" href="{{.URL}}" rel="noreferrer noopener">{{.Collage.HTML}}<span class="album-card-text"><strong>{{.Title}}</strong><span class="muted">{{if eq .FileCount 1}}1 photo or clip{{else}}{{.FileCount}} photos and clips{{end}} · Imvault album, shared until <time datetime="{{datetime .ExpiresAt}}">{{date .ExpiresAt}}</time></span></span></a>{{end}}
+
+{{define "poll-fields"}}<details class="event-fields poll-fields"{{if .PollDraft.Started}} open{{end}}><summary>Add a poll</summary>
+<label for="poll-question">Poll question</label><input id="poll-question" name="poll_question" maxlength="160" value="{{.PollDraft.Question}}">
+<label for="poll-choices">Choices</label><textarea id="poll-choices" name="poll_choices" rows="4" maxlength="1400" aria-describedby="poll-choices-help">{{.PollDraft.Choices}}</textarea>
+<p class="field-help" id="poll-choices-help">Two to ten choices, one per line, up to 120 characters each. Members can change their vote until the poll closes.</p>
+<label class="checkbox-label"><input type="checkbox" name="poll_multiple" value="1"{{if .PollDraft.Multiple}} checked{{end}}> Allow more than one answer</label>
+<label for="poll-closes">Closes (optional)</label><input id="poll-closes" name="poll_closes" type="datetime-local" value="{{.PollDraft.Closes}}" aria-describedby="poll-closes-help">
+<p class="field-help" id="poll-closes-help">In your time zone, {{.TimezoneControl.Name}}. Leave it empty to keep the poll open until you close it. A poll can't be changed after you share it.</p>
+<p class="field-help">Votes are not anonymous: every member sees who chose what.</p>
+</details>{{end}}
+{{define "poll"}}{{with .Post.Poll}}<section class="post-poll" id="poll-{{$.Post.ID}}" aria-labelledby="poll-title-{{$.Post.ID}}">
+<h2 id="poll-title-{{$.Post.ID}}">{{.Question}}</h2>
+<p class="muted">{{if .Multiple}}Choose any number of answers{{else}}Choose one answer{{end}}. {{if .Closed}}This poll is closed.{{else}}{{with .ClosesAt}}Closes <time datetime="{{datetime .}}">{{date .}}</time>.{{else}}Open until {{$.Post.Author.Name}} closes it.{{end}}{{end}} Votes are not anonymous: every member sees who chose what.</p>
+{{if and $.User (not $.ReadOnly) (not .Closed)}}<form class="poll-vote" method="post" action="{{readingLink (printf "%s/vote" $.Post.URL) $.ReadingBack.URL}}" hx-post="{{readingLink (printf "%s/vote" $.Post.URL) $.ReadingBack.URL}}" hx-target="#poll-{{$.Post.ID}}" hx-swap="outerHTML" hx-sync="this:drop">{{template "csrf" $}}<fieldset><legend>{{if .Voted}}Change your vote{{else}}Your vote{{end}}</legend>{{range .Choices}}<label class="checkbox-label"><input type="{{if $.Post.Poll.Multiple}}checkbox{{else}}radio{{end}}" name="choice" value="{{.Position}}"{{if not $.Post.Poll.Multiple}} required{{end}}{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}</fieldset><button type="submit">{{if .Voted}}Change vote{{else}}Vote{{end}}</button></form>{{end}}
+{{template "poll-results" $}}
+{{if and (not $.ReadOnly) (canClosePoll $.User $.Post)}}<form class="poll-close" method="post" action="{{readingLink (printf "%s/poll/close" $.Post.URL) $.ReadingBack.URL}}" hx-boost="false">{{template "csrf" $}}<button class="secondary" type="submit">Close poll now</button></form>{{end}}
+</section>{{end}}{{end}}
+{{define "poll-results"}}{{with .Post.Poll}}<div class="poll-results" id="poll-results-{{$.Post.ID}}"{{if not .Closed}} hx-get="/posts/{{$.Post.ID}}/poll" hx-trigger="every 30s" hx-swap="outerHTML"{{end}}>
+<p class="muted">{{.Voters}} {{if eq .Voters 1}}person has{{else}}people have{{end}} voted.{{if .Multiple}} Each percentage is a share of the people who voted, so together they can pass 100%.{{end}}</p>
+<ol>{{range .Choices}}<li><div class="poll-result-line"><span class="poll-result-label">{{.Label}}{{if .Selected}} <span class="muted">(your vote)</span>{{end}}</span><span class="poll-result-count">{{.Votes}} {{if eq .Votes 1}}vote{{else}}votes{{end}}, {{.Percent}}%</span></div><meter min="0" max="100" value="{{.Percent}}" aria-hidden="true"></meter>{{if .Voters}}<p class="poll-voters">Chosen by {{.VoterList}}</p>{{end}}</li>{{end}}</ol>
+</div>{{end}}{{end}}

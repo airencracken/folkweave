@@ -27,6 +27,11 @@ A repost includes a `repost` object with `kind` (`post` or `reply`), the origina
 `author_id`, `author_name`, text in `body`, and photo metadata when present.
 When the original is removed, the repost has only `kind`.
 
+A post with a poll has a `poll` object with `question`, `multiple`, `closed`,
+`voters` (how many people voted), an optional `closes_at`, and `choices`. Each
+choice has `position`, `label`, `votes`, `percent`, `selected` (your own vote),
+and `voters`, the names of the members who chose it. Votes are not anonymous.
+
 `saved` shows only your own saved state. Responses never include password
 hashes, session or invitation secrets, or photo bytes. An export holds only
 your own posts, photos, and replies. A repost in an export includes the source

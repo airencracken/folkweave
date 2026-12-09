@@ -100,6 +100,7 @@ type Page struct {
 	Inbox                                                                     replyInboxPage
 	FollowingDiscussion                                                       bool
 	Post                                                                      Post
+	PollDraft                                                                 pollDraft
 	ReadingList                                                               string
 	ReadingBack                                                               readingBack
 	Photo                                                                     photoView
@@ -150,6 +151,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	functions["readingLink"] = readingLink
 	functions["listPostLink"] = listPostLink
 	functions["postContext"] = func(root Page, post Post) Page { root.Post = post; return root }
+	functions["canClosePoll"] = canClosePoll
 	t, err := template.New("pages").Funcs(suiteFuncs).Funcs(functions).Funcs(displaytime.New("UTC").Funcs()).ParseFS(assets, "templates/*.html")
 	if err != nil {
 		return nil, err
@@ -181,6 +183,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 		mux.HandleFunc("GET /search", a.search)
 		mux.HandleFunc("GET /posts/{id}", a.post)
 		mux.HandleFunc("GET /posts/{id}/event.ics", a.downloadEvent)
+		mux.HandleFunc("GET /posts/{id}/poll", a.pollResults)
 		mux.HandleFunc("GET /posts/{id}/photos/{photo}", a.viewPhoto)
 		mux.HandleFunc("GET /photos/{id}", a.photo)
 		mux.HandleFunc("GET /people", a.people)
@@ -206,6 +209,9 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("GET /posts/{id}", a.private(a.post))
 	mux.HandleFunc("GET /posts/{id}/event.ics", a.private(a.downloadEvent))
 	mux.HandleFunc("POST /posts/{id}/rsvp", a.private(a.eventResponse))
+	mux.HandleFunc("GET /posts/{id}/poll", a.private(a.pollResults))
+	mux.HandleFunc("POST /posts/{id}/vote", a.private(a.vote))
+	mux.HandleFunc("POST /posts/{id}/poll/close", a.private(a.closePollEarly))
 	mux.HandleFunc("GET /posts/{id}/edit", a.private(a.editForm))
 	mux.HandleFunc("POST /posts/{id}/edit", a.private(a.editPost))
 	mux.HandleFunc("POST /posts/{id}/delete", a.private(a.deletePost))
@@ -352,7 +358,8 @@ func (a *App) middleware(next http.Handler) http.Handler {
 				return
 			}
 			for key, values := range r.PostForm {
-				if key != "photo_alt" && len(values) != 1 {
+				// Photo descriptions and poll answers are the only lists.
+				if key != "photo_alt" && key != "choice" && len(values) != 1 {
 					slog.Warn("rejected form with a repeated field", "path", r.URL.Path, "field", logValue(key))
 					a.formError(w, r, 400, malformedSubmission)
 					return

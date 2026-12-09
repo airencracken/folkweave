@@ -33,7 +33,7 @@ SELECT coalesce((SELECT caught_up_post_id FROM reader_progress WHERE user_id=?),
 	if through > latest {
 		return page, ErrInvalid
 	}
-	posts, more, err := s.loadPostPage(ctx, postSelect+" WHERE p.id>? AND p.id<=? ORDER BY p.id LIMIT ?",
+	posts, more, err := s.loadPostPage(ctx, user, postSelect+" WHERE p.id>? AND p.id<=? ORDER BY p.id LIMIT ?",
 		user, max(bookmark, after), through, PageSize+1)
 	if err != nil {
 		return page, err

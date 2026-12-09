@@ -59,6 +59,7 @@ type Post struct {
 	Saved      bool      `json:"saved"`
 	Replies    []Reply   `json:"replies,omitempty"`
 	Event      *Event    `json:"event,omitempty"`
+	Poll       *Poll     `json:"poll,omitempty"`
 	Repost     *Repost   `json:"repost,omitempty"`
 	// Album is the card for an Imvault album link in the text, while the
 	// link works.
@@ -116,12 +117,12 @@ func postFingerprint(body string, photos []Photo) string {
 }
 
 func (s *Store) CreatePost(ctx context.Context, author int64, body, key string, photos []Photo) (int64, error) {
-	return s.createPost(ctx, author, body, key, photos, nil)
+	return s.createPost(ctx, author, body, key, photos, nil, nil)
 }
 
-func (s *Store) createPost(ctx context.Context, author int64, body, key string, photos []Photo, event *Event) (int64, error) {
+func (s *Store) createPost(ctx context.Context, author int64, body, key string, photos []Photo, event *Event, poll *pollSpec) (int64, error) {
 	body = strings.TrimSpace(body)
-	if !validText(body, MaxPostCharacters, true) || !validToken(key) || len(photos) > MaxPhotos || (body == "" && len(photos) == 0 && event == nil) || (event != nil && !event.valid()) {
+	if !validText(body, MaxPostCharacters, true) || !validToken(key) || len(photos) > MaxPhotos || (body == "" && len(photos) == 0 && event == nil && poll == nil) || (event != nil && !event.valid()) {
 		return 0, ErrInvalid
 	}
 	for _, p := range photos {
@@ -133,6 +134,9 @@ func (s *Store) createPost(ctx context.Context, author int64, body, key string, 
 	if event != nil {
 		print = fingerprint([]byte(print), []byte(event.Title), []byte(event.Place),
 			[]byte(event.Start.UTC().Format(time.RFC3339)), []byte(event.End.UTC().Format(time.RFC3339)))
+	}
+	if poll != nil {
+		print = fingerprint([]byte(print), []byte("poll"), poll.fingerprint())
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -170,6 +174,9 @@ func (s *Store) createPost(ctx context.Context, author int64, body, key string, 
 			id, rand.Text(), event.Title, event.Place, event.Start.Unix(), event.End.Unix()); err != nil {
 			return 0, err
 		}
+	}
+	if err := addPoll(ctx, tx, id, poll); err != nil {
+		return 0, err
 	}
 	for i, p := range photos {
 		secret, err := newPhotoID()
@@ -273,7 +280,7 @@ func (s *Store) Posts(ctx context.Context, viewer int64, after string, saved boo
 	}
 	query += " ORDER BY p.id DESC LIMIT ?"
 	args = append(args, PageSize+1)
-	posts, more, err := s.loadPostPage(ctx, query, args...)
+	posts, more, err := s.loadPostPage(ctx, viewer, query, args...)
 	out := PostPage{Posts: posts, Anchor: c.Anchor}
 	if more {
 		out.Next = encodeCursor(cursor{Before: out.Posts[len(out.Posts)-1].ID, Anchor: c.Anchor})
@@ -281,7 +288,7 @@ func (s *Store) Posts(ctx context.Context, viewer int64, after string, saved boo
 	return out, err
 }
 
-func (s *Store) loadPostPage(ctx context.Context, query string, args ...any) ([]Post, bool, error) {
+func (s *Store) loadPostPage(ctx context.Context, viewer int64, query string, args ...any) ([]Post, bool, error) {
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, false, err
@@ -304,7 +311,7 @@ func (s *Store) loadPostPage(ctx context.Context, query string, args ...any) ([]
 	if more {
 		posts = posts[:PageSize]
 	}
-	if err := s.attachMedia(ctx, posts); err != nil {
+	if err := s.attachMedia(ctx, viewer, posts); err != nil {
 		return nil, false, err
 	}
 	return posts, more, nil
@@ -314,7 +321,7 @@ func (s *Store) Post(ctx context.Context, viewer, id int64) (Post, error) {
 	if err != nil {
 		return p, err
 	}
-	if err = s.loadPostPhotos(ctx, &p); err != nil {
+	if err = s.loadPostPhotos(ctx, viewer, &p); err != nil {
 		return p, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT r.id,r.body,r.created_at,u.id,u.username,u.name,u.bio,u.role,u.disabled FROM replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? ORDER BY r.id LIMIT 500`, id)
@@ -452,15 +459,18 @@ func (s *Store) editPost(ctx context.Context, actor, id, revision int64, body st
 	}
 	var owner int64
 	var photos int
-	var repost, hasEvent bool
+	var repost, hasEvent, hasPoll bool
 	if err = tx.QueryRowContext(ctx, `SELECT user_id,(SELECT count(*) FROM photos WHERE post_id=posts.id),repost_kind IS NOT NULL,
-		EXISTS(SELECT 1 FROM post_events WHERE post_id=posts.id) FROM posts WHERE id=?`, id).Scan(&owner, &photos, &repost, &hasEvent); err != nil {
+		EXISTS(SELECT 1 FROM post_events WHERE post_id=posts.id),EXISTS(SELECT 1 FROM post_polls WHERE post_id=posts.id)
+		FROM posts WHERE id=?`, id).Scan(&owner, &photos, &repost, &hasEvent, &hasPoll); err != nil {
 		return err
 	}
 	if owner != actor || repost {
 		return ErrForbidden
 	}
-	if body == "" && photos == 0 && !(updateEvent && event != nil || !updateEvent && hasEvent) {
+	// A poll stays with its post, so it keeps an otherwise empty post valid.
+	keepsEvent := updateEvent && event != nil || !updateEvent && hasEvent
+	if body == "" && photos == 0 && !hasPoll && !keepsEvent {
 		return ErrInvalid
 	}
 	res, err := tx.ExecContext(ctx, "UPDATE posts SET body=?,edited_at=?,revision=revision+1 WHERE id=? AND revision=?", body, time.Now().UnixMilli(), id, revision)

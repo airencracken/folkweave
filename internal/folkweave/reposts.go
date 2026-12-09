@@ -25,6 +25,7 @@ type RepostOriginal struct {
 	Body       string     `json:"body"`
 	Photos     []Photo    `json:"photos,omitempty"`
 	Album      *AlbumCard `json:"album,omitempty"`
+	Poll       *Poll      `json:"poll,omitempty"`
 }
 
 func (r Repost) URL() string {
@@ -35,9 +36,9 @@ func (r Repost) URL() string {
 	return path
 }
 
-func (s *Store) loadPostPhotos(ctx context.Context, p *Post) error {
+func (s *Store) loadPostPhotos(ctx context.Context, viewer int64, p *Post) error {
 	posts := []Post{*p}
-	if err := s.attachMedia(ctx, posts); err != nil {
+	if err := s.attachMedia(ctx, viewer, posts); err != nil {
 		return err
 	}
 	*p = posts[0]
@@ -61,9 +62,9 @@ func mediaSource(p Post) int64 {
 const photoListQuery = `SELECT post_id,id,alt,width,height FROM photos
  WHERE post_id IN (SELECT value FROM json_each(?)) ORDER BY post_id,position`
 
-// attachMedia fills in photos and album cards for a page of posts with one
-// query each, however many posts the page has.
-func (s *Store) attachMedia(ctx context.Context, posts []Post) error {
+// attachMedia fills in photos, album cards and polls for a page of posts with
+// a fixed number of queries, however many posts the page has.
+func (s *Store) attachMedia(ctx context.Context, viewer int64, posts []Post) error {
 	ids := make([]int64, 0, len(posts))
 	for _, p := range posts {
 		if id := mediaSource(p); id != 0 {
@@ -94,7 +95,12 @@ func (s *Store) attachMedia(ctx context.Context, posts []Post) error {
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
-	albums, err := s.albumCards(ctx, string(list), time.Now())
+	now := time.Now()
+	albums, err := s.albumCards(ctx, string(list), now)
+	if err != nil {
+		return err
+	}
+	polls, err := s.polls(ctx, viewer, string(list), now)
 	if err != nil {
 		return err
 	}
@@ -109,8 +115,10 @@ func (s *Store) attachMedia(ctx context.Context, posts []Post) error {
 		}
 		if posts[i].Repost == nil {
 			posts[i].Photos, posts[i].Album = found, albums[id]
+			posts[i].Poll = polls[id]
 		} else {
 			posts[i].Repost.Original.Photos, posts[i].Repost.Original.Album = found, albums[id]
+			posts[i].Repost.Original.Poll = polls[id]
 		}
 	}
 	return nil

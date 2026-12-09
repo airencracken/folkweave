@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/airencracken/comfylib/analytics"
 	"github.com/airencracken/comfylib/invitation"
@@ -211,7 +212,17 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 		a.postError(w, r, body, key, "Enter an event title and a valid start and end time in your time zone.")
 		return
 	}
-	postID, err := a.store.createPost(r.Context(), state(r).User.ID, body, key, photos, event)
+	draft, err := pollFields(r.PostForm)
+	if err != nil {
+		a.postError(w, r, body, key, malformedSubmission)
+		return
+	}
+	poll, err := parsePoll(draft, preferredTimezone(r), time.Now())
+	if err != nil {
+		a.postDraftError(w, r, Page{Body: body, Submission: key, PollDraft: draft}, sentence(strings.TrimSuffix(err.Error(), ": "+ErrInvalid.Error())))
+		return
+	}
+	postID, err := a.store.createPost(r.Context(), state(r).User.ID, body, key, photos, event, poll)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) {
 			message := "Write something or attach a photo. Posts can have up to 10,000 characters."
@@ -243,6 +254,11 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 	a.templates.ExecuteTemplate(w, preferredTimezone(r), "feed", p)
 }
 func (a *App) postError(w http.ResponseWriter, r *http.Request, body, key, message string) {
+	a.postDraftError(w, r, Page{Body: body, Submission: key}, message)
+}
+
+// postDraftError refuses a new post and gives the member their draft back.
+func (a *App) postDraftError(w http.ResponseWriter, r *http.Request, draft Page, message string) {
 	if r.Header.Get("HX-Request") == "true" {
 		a.formError(w, r, 422, message)
 		return
@@ -252,7 +268,7 @@ func (a *App) postError(w http.ResponseWriter, r *http.Request, body, key, messa
 		a.fail(w, r, err)
 		return
 	}
-	p.Body, p.Submission, p.Error = body, key, message+" Please reselect any photos."
+	p.Body, p.Submission, p.PollDraft, p.Error = draft.Body, draft.Submission, draft.PollDraft, message+" Please reselect any photos."
 	a.render(w, r, 422, p)
 }
 func (a *App) post(w http.ResponseWriter, r *http.Request) {

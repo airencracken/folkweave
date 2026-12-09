@@ -23,7 +23,11 @@ func countPageStatements(t *testing.T, posts int, paths ...string) map[string]in
 		if i%2 == 0 {
 			photos = []Photo{testPhoto(t), testPhoto(t)}
 		}
-		id, err := s.CreatePost(testContext, 1, fmt.Sprintf("Post %d", i), testKey(), photos)
+		var poll *pollSpec
+		if i%5 == 0 {
+			poll = &pollSpec{Question: "Which day?", Choices: []string{"Saturday", "Sunday"}}
+		}
+		id, err := s.createPost(testContext, 1, fmt.Sprintf("Post %d", i), testKey(), photos, nil, poll)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,6 +43,11 @@ func countPageStatements(t *testing.T, posts int, paths ...string) map[string]in
 		}
 		if err := s.SavePost(testContext, 1, id, true); err != nil {
 			t.Fatal(err)
+		}
+		if poll != nil {
+			if err := s.votePoll(testContext, id, alice, []int{1 + i%2}); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	app, err := NewApp(s, Config{BaseURL: "http://example.test"})

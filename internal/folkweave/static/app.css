@@ -221,6 +221,26 @@ details p { margin-top: 10px; }
 .event-response { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
 .event-response button[aria-pressed="true"] { text-decoration: underline; font-weight: 700; }
 
+/* A poll: the choices to vote on, then the results as bars with the voters' names. */
+.post-poll { display: grid; gap: .6rem; margin-block: 1rem; padding: .85rem 1rem; border: 1px solid var(--comfy-border); border-radius: .6rem; overflow-wrap: anywhere; }
+.post-poll h2 { margin: 0; }
+.post-poll p { margin: 0; }
+.post-poll fieldset { min-width: 0; margin: 0; padding: .3rem .9rem .5rem; border: 1px solid var(--comfy-border); border-radius: var(--comfy-radius-small); }
+.post-poll legend { padding: 0 .3rem; font-size: var(--comfy-text-sm); font-weight: 650; }
+.post-poll form > button { margin-top: .6rem; }
+.checkbox-label { display: flex; align-items: center; gap: .6rem; min-height: 44px; margin: 0; font-size: var(--comfy-text-base); font-weight: 400; }
+.checkbox-label input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--comfy-accent); }
+.poll-results ol { display: grid; gap: .8rem; margin: .6rem 0 0; padding: 0; list-style: none; }
+.poll-result-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; }
+.poll-result-label { min-width: 0; font-weight: 600; }
+.poll-result-count, .poll-voters { color: var(--comfy-muted); font-size: var(--comfy-text-sm); font-variant-numeric: tabular-nums; }
+.poll-results meter { display: block; width: 100%; height: 10px; margin-top: .3rem; appearance: none; border: 1px solid var(--comfy-border); border-radius: 999px; background: var(--soft); overflow: hidden; }
+.poll-results meter::-webkit-meter-bar { height: 10px; border: 0; border-radius: 999px; background: var(--soft); }
+.poll-results meter::-webkit-meter-optimum-value { border-radius: 999px; background: var(--comfy-accent); }
+.poll-results meter::-moz-meter-bar { border-radius: 999px; background: var(--comfy-accent); }
+.poll-close button { margin-top: 0; }
+.repost-poll { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
+
 /* An Imvault album link, drawn as the album's cover with its title beside it. */
 .album-card { display: grid; grid-template-columns: minmax(9rem, 15rem) 1fr; align-items: center; gap: .9rem; margin-block: .85rem; padding: .55rem; max-inline-size: 36rem; border: 1px solid var(--comfy-border); border-radius: .7rem; color: inherit; text-decoration: none; }
 .album-card:hover, .album-card:focus-visible { border-color: var(--comfy-accent); }

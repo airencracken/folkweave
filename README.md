@@ -67,6 +67,9 @@ before you invite anyone.
 - Paste an Imvault album share link to show the album as a card for as long as
   the link works.
 - Expand **Add an event** in the composer to share a date, time, and place. Members can RSVP and download a calendar file. Event times use your account time zone. Edit the original post to update the plan.
+- Expand **Add a poll** to ask a question with two to ten answers, single or
+  multiple choice, with an optional closing time. Votes are not anonymous. See
+  [polls](docs/polls.md).
 - Open a photo and browse the rest of that post's photos in order.
 - Search posts, replies, and photo descriptions by keyword, author, date
   range, or kind. Date filters include both endpoints and use UTC.

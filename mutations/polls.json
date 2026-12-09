@@ -1,0 +1,130 @@
+[
+  {
+    "name": "a single-choice poll takes one answer",
+    "file": "internal/folkweave/polls.go",
+    "before": "len(choices) > maxPollChoices || !poll.multiple && len(choices) != 1 {",
+    "after": "len(choices) > maxPollChoices {",
+    "package": "./internal/folkweave",
+    "run": "^TestPollVotingThroughTheRouter$"
+  },
+  {
+    "name": "a changed vote replaces the old one",
+    "file": "internal/folkweave/polls.go",
+    "before": "\"DELETE FROM poll_votes WHERE post_id=? AND user_id=?\", post, actor",
+    "after": "\"DELETE FROM poll_votes WHERE post_id=? AND user_id=? AND 0\", post, actor",
+    "package": "./internal/folkweave",
+    "run": "^TestPollVotingThroughTheRouter$"
+  },
+  {
+    "name": "a closed poll refuses votes",
+    "file": "internal/folkweave/polls.go",
+    "before": "\tif poll.closed {\n\t\treturn errPollClosed",
+    "after": "\tif false {\n\t\treturn errPollClosed",
+    "package": "./internal/folkweave",
+    "run": "^TestMultipleChoicePollsAndClosing$"
+  },
+  {
+    "name": "the closing time closes the poll",
+    "file": "internal/folkweave/polls.go",
+    "before": "state.closed = state.closed || closes.Valid && closes.Int64 <= now.UnixMilli()",
+    "after": "state.closed = state.closed || closes.Valid && closes.Int64 <= now.UnixMilli()-1e12",
+    "package": "./internal/folkweave",
+    "run": "^TestMultipleChoicePollsAndClosing$"
+  },
+  {
+    "name": "only the asker or an owner closes a poll",
+    "file": "internal/folkweave/polls.go",
+    "before": "\tif poll.author != actor {\n\t\tif err := requireUser(ctx, tx, actor, true); err != nil {",
+    "after": "\tif poll.author != actor {\n\t\tif err := requireUser(ctx, tx, actor, false); err != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestMultipleChoicePollsAndClosing$"
+  },
+  {
+    "name": "a repeated answer is refused",
+    "file": "internal/folkweave/polls.go",
+    "before": "\t\tif seen[choice] {\n\t\t\treturn errPollChoice",
+    "after": "\t\tif false {\n\t\t\treturn errPollChoice",
+    "package": "./internal/folkweave",
+    "run": "^TestMultipleChoicePollsAndClosing$"
+  },
+  {
+    "name": "suspended members' votes leave the results",
+    "file": "internal/folkweave/polls.go",
+    "before": "AND u.disabled=0 ORDER BY u.name COLLATE NOCASE,u.id",
+    "after": "ORDER BY u.name COLLATE NOCASE,u.id",
+    "package": "./internal/folkweave",
+    "run": "^TestPollsFollowPostsSuspensionAndExport$"
+  },
+  {
+    "name": "single-choice percentages add up to 100",
+    "file": "internal/folkweave/polls.go",
+    "before": "\tfor ; given < 100; given++ {",
+    "after": "\tfor ; given < 99; given++ {",
+    "package": "./internal/folkweave",
+    "run": "^TestPollPercentProperties$"
+  },
+  {
+    "name": "multiple-choice percentages are shares of voters",
+    "file": "internal/folkweave/polls.go",
+    "before": "\t\tbase := total\n\t\tif poll.Multiple {\n\t\t\tbase = poll.Voters\n\t\t}",
+    "after": "\t\tbase := total",
+    "package": "./internal/folkweave",
+    "run": "^TestMultipleChoicePollsAndClosing$"
+  },
+  {
+    "name": "duplicate choices are refused",
+    "file": "internal/folkweave/polls.go",
+    "before": "\t\t\tif strings.EqualFold(prior, choice) {",
+    "after": "\t\t\tif prior == choice {",
+    "package": "./internal/folkweave",
+    "run": "^TestParsePollChecksEveryField$"
+  },
+  {
+    "name": "closing times are in the future",
+    "file": "internal/folkweave/polls.go",
+    "before": "if err != nil || !at.After(now) || at.After(now.Add(pollHorizon)) {",
+    "after": "if err != nil || at.After(now.Add(pollHorizon)) {",
+    "package": "./internal/folkweave",
+    "run": "^TestParsePollChecksEveryField$"
+  },
+  {
+    "name": "exports leave out other members' names",
+    "file": "internal/folkweave/export.go",
+    "before": "\t\t\t\t\tpost.Poll.Choices[i].Voters = nil",
+    "after": "\t\t\t\t\t_ = i",
+    "package": "./internal/folkweave",
+    "run": "^TestPollsFollowPostsSuspensionAndExport$"
+  },
+  {
+    "name": "poll answers are the only repeatable field besides photo descriptions",
+    "file": "internal/folkweave/web.go",
+    "before": "if key != \"photo_alt\" && key != \"choice\" && len(values) != 1 {",
+    "after": "if key != \"photo_alt\" && key != \"choice\" && !strings.HasPrefix(key, \"poll_\") && len(values) != 1 {",
+    "package": "./internal/folkweave",
+    "run": "^TestPollComposerKeepsTheDraftAndTheClosingTime$"
+  },
+  {
+    "name": "a poll keeps an empty post valid when edited",
+    "file": "internal/folkweave/posts.go",
+    "before": "if body == \"\" && photos == 0 && !hasPoll && !keepsEvent {",
+    "after": "if body == \"\" && photos == 0 && !keepsEvent {",
+    "package": "./internal/folkweave",
+    "run": "^TestPollComposerKeepsTheDraftAndTheClosingTime$"
+  },
+  {
+    "name": "upgrades add the poll tables",
+    "file": "internal/folkweave/migrate.go",
+    "before": "\tif version < 9 {",
+    "after": "\tif version < 8 {",
+    "package": "./internal/folkweave",
+    "run": "^TestSchemaNineAddsPollsOnUpgrade$"
+  },
+  {
+    "name": "the poll refresh stops when the poll is gone",
+    "file": "internal/folkweave/polls.go",
+    "before": "\t\tw.WriteHeader(286)",
+    "after": "\t\tw.WriteHeader(http.StatusOK)",
+    "package": "./internal/folkweave",
+    "run": "^TestPollVotingThroughTheRouter$"
+  }
+]

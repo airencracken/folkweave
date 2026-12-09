@@ -18,8 +18,8 @@
   {
     "name": "photos load once per page, not once per post",
     "file": "internal/folkweave/posts.go",
-    "before": "\tif err := s.attachMedia(ctx, posts); err != nil {\n\t\treturn nil, false, err\n\t}\n\treturn posts, more, nil",
-    "after": "\tfor i := range posts {\n\t\tif err := s.loadPostPhotos(ctx, &posts[i]); err != nil {\n\t\t\treturn nil, false, err\n\t\t}\n\t}\n\treturn posts, more, nil",
+    "before": "\tif err := s.attachMedia(ctx, viewer, posts); err != nil {\n\t\treturn nil, false, err\n\t}\n\treturn posts, more, nil",
+    "after": "\tfor i := range posts {\n\t\tif err := s.loadPostPhotos(ctx, viewer, &posts[i]); err != nil {\n\t\t\treturn nil, false, err\n\t\t}\n\t}\n\treturn posts, more, nil",
     "package": "./internal/folkweave",
     "run": "^TestReadingPagesUseAFixedNumberOfQueries$"
   },

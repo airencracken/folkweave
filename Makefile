@@ -28,7 +28,7 @@ test-race:
 	go test -race ./...
 
 test-mutations:
-	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json
+	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json mutations/polls.json
 
 check: test-suite-assets test-config test-cli
 	python3 scripts/comfy.py test-containers
