@@ -50,7 +50,7 @@ func newFakeImvault(t *testing.T) *fakeImvault {
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.requests.Add(1)
 		f.mu.Lock()
-		f.paths = append(f.paths, r.URL.EscapedPath())
+		f.paths = append(f.paths, r.URL.RequestURI())
 		gone, summary, tile := f.gone, f.summary, f.tile
 		title, count, expires, tiles := f.title, f.count, f.expires, f.tiles
 		f.mu.Unlock()
@@ -63,7 +63,8 @@ func newFakeImvault(t *testing.T) *fakeImvault {
 				return
 			}
 			if tiles == nil {
-				tiles = []string{f.server.URL + base + "/f/aaaa/thumb", f.server.URL + base + "/f/bbbb/thumb"}
+				// Imvault adds a cache-busting version to each thumbnail URL.
+				tiles = []string{f.server.URL + base + "/f/aaaa/thumb?v=2dd546a0e4484055", f.server.URL + base + "/f/bbbb/thumb?v=0a1b"}
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{"title": title, "description": "", "file_count": count, "more": max(count-len(tiles), 0),
@@ -152,6 +153,11 @@ func TestAlbumLinkBecomesACollageCard(t *testing.T) {
 	w := owner.request("GET", fmt.Sprintf("/posts/%d/album/0", id), nil, nil)
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/jpeg" || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
 		t.Fatalf("tile: %d %q %q", w.Code, w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"))
+	}
+	for _, path := range imvault.paths {
+		if strings.Contains(path, "?") {
+			t.Fatalf("the tile query was forwarded to Imvault: %q", path)
+		}
 	}
 	if config, err := jpeg.DecodeConfig(bytes.NewReader(w.Body.Bytes())); err != nil || config.Width != albumTileWidth {
 		t.Fatalf("the tile was not re-encoded at %d pixels: %+v %v", albumTileWidth, config, err)
@@ -411,7 +417,6 @@ func TestAlbumCardsRejectMalformedReplies(t *testing.T) {
 		"not a thumbnail":     func(f *fakeImvault) { f.tiles = []string{"/s/" + f.code + "/f/aaaa/raw"} },
 		"traversal":           func(f *fakeImvault) { f.tiles = []string{"/s/" + f.code + "/f/../../admin/thumb"} },
 		"encoded traversal":   func(f *fakeImvault) { f.tiles = []string{"/s/" + f.code + "/f/%2e%2e%2fadmin/thumb"} },
-		"tile query":          func(f *fakeImvault) { f.tiles = []string{"/s/" + f.code + "/f/aaaa/thumb?x=1"} },
 		"tile not an image":   func(f *fakeImvault) { f.tile = tile([]byte("<svg onload=alert(1)>")) },
 		"tile too wide":       func(f *fakeImvault) { f.tile = tile(huge.Bytes()) },
 		"tile too large": func(f *fakeImvault) {
@@ -504,7 +509,8 @@ func TestTilePathKeepsOnlyThisLinksThumbnails(t *testing.T) {
 		"/s/shr_abc_def/f/a/b/thumb":                             "",
 		"/s/shr_abc_def/f/A1/thumb":                              "",
 		"/s/shr_other/f/a1b2/thumb":                              "",
-		"/s/shr_abc_def/f/a1b2/thumb?x":                          "",
+		"/s/shr_abc_def/f/a1b2/thumb?v=1&x=../../y":              base + "/f/a1b2/thumb",
+		"/s/shr_abc_def/f/a1b2/thumb#top":                        "",
 		"//user@host/s/shr_abc_def/f/a1b2/thumb":                 "",
 		"/s/shr_abc_def/f/" + strings.Repeat("a", 65) + "/thumb": "",
 	} {

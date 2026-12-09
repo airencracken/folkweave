@@ -206,5 +206,13 @@
     "after": "_ = time.Now",
     "package": "./internal/folkweave",
     "run": "^TestAlbumCardShowsOnARepost$"
+  },
+  {
+    "name": "tile URLs from Imvault keep working with their version query",
+    "file": "internal/folkweave/album_cards.go",
+    "before": "if err != nil || u.Fragment != \"\" || u.User != nil {",
+    "after": "if err != nil || u.RawQuery != \"\" || u.Fragment != \"\" || u.User != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestAlbumLinkBecomesACollageCard$"
   }
 ]

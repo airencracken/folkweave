@@ -209,10 +209,12 @@ func (s *albumSource) fetch(ctx context.Context, link, code string) (AlbumCard, 
 }
 
 // tilePath keeps only the path of a tile URL, and only if it is one of this
-// link's thumbnails. The host in the reply is never used.
+// link's thumbnails. The host in the reply is never used, and neither is the
+// query: Imvault adds a cache-busting version there that Folkweave has no use
+// for, since it re-encodes and keeps its own copy.
 func tilePath(raw, base string) (string, bool) {
 	u, err := url.Parse(raw)
-	if err != nil || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+	if err != nil || u.Fragment != "" || u.User != nil {
 		return "", false
 	}
 	rest, ok := strings.CutPrefix(u.EscapedPath(), base+"/f/")
