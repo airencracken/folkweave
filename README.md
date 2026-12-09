@@ -67,6 +67,8 @@ before you invite anyone.
 - Paste an Imvault album share link to show the album as a card for as long as
   the link works.
 - Expand **Add an event** in the composer to share a date, time, and place. Members can RSVP and download a calendar file. Event times use your account time zone. Edit the original post to update the plan.
+- Add up to three WebM or MP4 video clips to a post, shared without
+  converting them. See [video clips](docs/clips.md).
 - Expand **Add a poll** to ask a question with two to ten answers, single or
   multiple choice, with an optional closing time. Votes are not anonymous. See
   [polls](docs/polls.md).
@@ -88,7 +90,7 @@ before you invite anyone.
   to the original.
 - Pick a display timezone under **Account**, in **Times and dates**.
 - Choose System, Light, or Dark, and a color palette, from the **Account** menu.
-- Download their own posts, photos, and replies from **Account**.
+- Download their own posts, photos, clips, and replies from **Account**.
 
 The timeline is newest first and has an end. Posting, replying, and every
 other form work without JavaScript.

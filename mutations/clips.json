@@ -1,0 +1,218 @@
+[
+  {
+    "name": "clips are recognised by their contents",
+    "file": "internal/folkweave/clips.go",
+    "before": "\tif brand == \"qt  \" {\n\t\treturn 0, 0, errClipFormat\n\t}",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipRefusesWhatItCantClean$"
+  },
+  {
+    "name": "only WebM is accepted from Matroska",
+    "file": "internal/folkweave/clips.go",
+    "before": "webm = strings.TrimRight(string(b[f.data:f.end]), \"\\x00\") == \"webm\"",
+    "after": "webm = true",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipRefusesWhatItCantClean$"
+  },
+  {
+    "name": "WebM tags are removed",
+    "file": "internal/folkweave/clips.go",
+    "before": "var webmRemoved = map[uint64]bool{webmTags: true, webmAttachments: true, webmChapters: true}",
+    "after": "var webmRemoved = map[uint64]bool{webmAttachments: true, webmChapters: true}",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipKeepsVideoAndRemovesMetadata$"
+  },
+  {
+    "name": "WebM titles are removed",
+    "file": "internal/folkweave/clips.go",
+    "before": "if f.id == webmTitle || f.id == webmDateUTC || f.id == webmMuxingApp || f.id == webmWritingApp {",
+    "after": "if f.id == webmDateUTC || f.id == webmMuxingApp || f.id == webmWritingApp {",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipKeepsVideoAndRemovesMetadata$"
+  },
+  {
+    "name": "WebM track names are removed",
+    "file": "internal/folkweave/clips.go",
+    "before": "\t\tcase webmTrackName:\n\t\t\tvoidElement(b, f.start, f.end)",
+    "after": "\t\tcase webmTrackName:",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipKeepsVideoAndRemovesMetadata$"
+  },
+  {
+    "name": "subtitle tracks are refused",
+    "file": "internal/folkweave/clips.go",
+    "before": "\tif kind != 1 && kind != 2 {\n\t\treturn 0, 0, false, errClipTrack",
+    "after": "\tif false {\n\t\treturn 0, 0, false, errClipTrack",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipRefusesWhatItCantClean$"
+  },
+  {
+    "name": "MP4 subtitle tracks are refused",
+    "file": "internal/folkweave/clips.go",
+    "before": "\tif handler != \"vide\" && handler != \"soun\" {\n\t\treturn 0, 0, false, errClipTrack",
+    "after": "\tif handler == \"\" {\n\t\treturn 0, 0, false, errClipTrack",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipRefusesWhatItCantClean$"
+  },
+  {
+    "name": "a clip needs video",
+    "file": "internal/folkweave/clips.go",
+    "before": "\tif videos == 0 {\n\t\treturn 0, 0, errClipNoVideo\n\t}\n\t// Seek",
+    "after": "\t// Seek",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipRefusesWhatItCantClean$"
+  },
+  {
+    "name": "MP4 user data is removed",
+    "file": "internal/folkweave/clips.go",
+    "before": "\t\t\tfreeBox(b, box) // udta, meta, uuid and unknown boxes",
+    "after": "\t\t\t_ = box",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipKeepsVideoAndRemovesMetadata$"
+  },
+  {
+    "name": "the MP4 encoder name is blanked",
+    "file": "internal/folkweave/clips.go",
+    "before": "\t\t\t\t\t\t\tclear(b[entry.data+42 : entry.data+74])",
+    "after": "\t\t\t\t\t\t\t_ = entry",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipKeepsVideoAndRemovesMetadata$"
+  },
+  {
+    "name": "only padding follows a WebM segment",
+    "file": "internal/folkweave/clips.go",
+    "before": "\t\tif !ok || e.id != ebmlVoid || e.unknownSize {\n\t\t\treturn 0, 0, errClipFormat",
+    "after": "\t\tif !ok {\n\t\t\treturn 0, 0, errClipFormat",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipRefusesWhatItCantClean$"
+  },
+  {
+    "name": "clips have a size cap",
+    "file": "internal/folkweave/clips.go",
+    "before": "\tif len(data) > MaxClipBytes {\n\t\treturn Clip{}, errClipTooLarge",
+    "after": "\tif len(data) > 2*MaxClipBytes {\n\t\treturn Clip{}, errClipTooLarge",
+    "package": "./internal/folkweave",
+    "run": "^TestNormalizeClipRefusesWhatItCantClean$"
+  },
+  {
+    "name": "large Void elements use an eight-byte size",
+    "file": "internal/folkweave/clips.go",
+    "before": "\tif length >= 9 {",
+    "after": "\tif length >= 12 {",
+    "package": "./internal/folkweave",
+    "run": "^TestVoidElementFillsItsSpanProperty$"
+  },
+  {
+    "name": "the store checks the clip count",
+    "file": "internal/folkweave/clips.go",
+    "before": "\tif len(clips) > MaxClips {\n\t\treturn fmt.Errorf",
+    "after": "\tif len(clips) > MaxClips+1 {\n\t\treturn fmt.Errorf",
+    "package": "./internal/folkweave",
+    "run": "^TestClipLimitsAndRefusals$"
+  },
+  {
+    "name": "clips count with photos",
+    "file": "internal/folkweave/posts.go",
+    "before": "len(photos)+len(clips) > MaxPhotos",
+    "after": "len(photos) > MaxPhotos",
+    "package": "./internal/folkweave",
+    "run": "^TestClipLimitsAndRefusals$"
+  },
+  {
+    "name": "the handler checks the post's clip total",
+    "file": "internal/folkweave/handlers.go",
+    "before": "\t\tif total > MaxPostClipBytes {",
+    "after": "\t\tif total > 2*MaxPostClipBytes {",
+    "package": "./internal/folkweave",
+    "run": "^TestClipLimitsAndRefusals$"
+  },
+  {
+    "name": "clips are stored with their post",
+    "file": "internal/folkweave/posts.go",
+    "before": "\tif err := addClips(ctx, tx, id, clips); err != nil {\n\t\treturn 0, err\n\t}",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestClipsThroughTheRouter$"
+  },
+  {
+    "name": "a clip read finds the right chunk",
+    "file": "internal/folkweave/clip_store.go",
+    "before": "\twithin := int(r.offset - seq*clipChunkBytes)",
+    "after": "\twithin := int(r.offset % (clipChunkBytes + 1))",
+    "package": "./internal/folkweave",
+    "run": "^TestClipChunksAndReaderProperty$"
+  },
+  {
+    "name": "clips are served as ranges",
+    "file": "internal/folkweave/clip_store.go",
+    "before": "\thttp.ServeContent(w, r, \"\", time.Time{}, a.store.clipReader(r.Context(), clip))",
+    "after": "\t_, _ = io.Copy(w, a.store.clipReader(r.Context(), clip))",
+    "package": "./internal/folkweave",
+    "run": "^TestClipsThroughTheRouter$"
+  },
+  {
+    "name": "clips are private",
+    "file": "internal/folkweave/web.go",
+    "before": "\tmux.HandleFunc(\"GET /clips/{id}\", a.private(a.clip))",
+    "after": "\tmux.HandleFunc(\"GET /clips/{id}\", a.clip)",
+    "package": "./internal/folkweave",
+    "run": "^TestClipsThroughTheRouter$"
+  },
+  {
+    "name": "posters are made after sharing",
+    "file": "internal/folkweave/handlers.go",
+    "before": "\t\ta.scheduleClipPosters(postID)",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestClipsThroughTheRouter$"
+  },
+  {
+    "name": "posters keep only pixels at a small size",
+    "file": "internal/folkweave/clip_store.go",
+    "before": "\tif width > posterWidth {",
+    "after": "\tif width > 2*posterWidth {",
+    "package": "./internal/folkweave",
+    "run": "^TestClipsThroughTheRouter$"
+  },
+  {
+    "name": "exports carry clips",
+    "file": "internal/folkweave/export.go",
+    "before": "\t\tfor _, clip := range post.Clips {",
+    "after": "\t\tfor _, clip := range post.Clips[:0] {",
+    "package": "./internal/folkweave",
+    "run": "^TestClipsThroughTheRouter$"
+  },
+  {
+    "name": "the page may play its own media",
+    "file": "internal/folkweave/web.go",
+    "before": "media-src 'self'; ",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestClipAPIContractAndRoutes$"
+  },
+  {
+    "name": "clip descriptions may repeat",
+    "file": "internal/folkweave/web.go",
+    "before": "key != \"clip_alt\" && ",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestClipsThroughTheRouter$"
+  },
+  {
+    "name": "upgrades add the clip tables",
+    "file": "internal/folkweave/migrate.go",
+    "before": "\tif version < 10 {",
+    "after": "\tif version < 9 {",
+    "package": "./internal/folkweave",
+    "run": "^TestSchemaTenAddsClipsOnUpgrade$"
+  },
+  {
+    "name": "the poster output is capped",
+    "file": "internal/folkweave/clip_store.go",
+    "before": "\tif int64(len(p)) > l.left {",
+    "after": "\tif int64(len(p)) > l.left+1 {",
+    "package": "./internal/folkweave",
+    "run": "^TestLimitedWriterStopsAtTheLimit$"
+  }
+]

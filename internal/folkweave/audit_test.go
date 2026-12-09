@@ -27,7 +27,7 @@ func countPageStatements(t *testing.T, posts int, paths ...string) map[string]in
 		if i%5 == 0 {
 			poll = &pollSpec{Question: "Which day?", Choices: []string{"Saturday", "Sunday"}}
 		}
-		id, err := s.createPost(testContext, 1, fmt.Sprintf("Post %d", i), testKey(), photos, nil, poll)
+		id, err := s.createPost(testContext, 1, fmt.Sprintf("Post %d", i), testKey(), photos, nil, nil, poll)
 		if err != nil {
 			t.Fatal(err)
 		}

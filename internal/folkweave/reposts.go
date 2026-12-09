@@ -26,6 +26,7 @@ type RepostOriginal struct {
 	Photos     []Photo    `json:"photos,omitempty"`
 	Album      *AlbumCard `json:"album,omitempty"`
 	Poll       *Poll      `json:"poll,omitempty"`
+	Clips      []Clip     `json:"clips,omitempty"`
 }
 
 func (r Repost) URL() string {
@@ -104,6 +105,10 @@ func (s *Store) attachMedia(ctx context.Context, viewer int64, posts []Post) err
 	if err != nil {
 		return err
 	}
+	clips, err := s.clipLists(ctx, string(list))
+	if err != nil {
+		return err
+	}
 	for i := range posts {
 		id := mediaSource(posts[i])
 		if id == 0 {
@@ -113,12 +118,16 @@ func (s *Store) attachMedia(ctx context.Context, viewer int64, posts []Post) err
 		if found == nil {
 			found = []Photo{}
 		}
+		videos := clips[id]
+		if videos == nil {
+			videos = []Clip{}
+		}
 		if posts[i].Repost == nil {
 			posts[i].Photos, posts[i].Album = found, albums[id]
-			posts[i].Poll = polls[id]
+			posts[i].Poll, posts[i].Clips = polls[id], videos
 		} else {
 			posts[i].Repost.Original.Photos, posts[i].Repost.Original.Album = found, albums[id]
-			posts[i].Repost.Original.Poll = polls[id]
+			posts[i].Repost.Original.Poll, posts[i].Repost.Original.Clips = polls[id], clips[id]
 		}
 	}
 	return nil

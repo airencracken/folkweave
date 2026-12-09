@@ -24,6 +24,7 @@
 
 {{define "composer"}}<section id="composer" class="panel composer" x-data="composer" @folkweave:posted.window="posted"><form method="post" action="/posts" enctype="multipart/form-data" hx-post="/posts" hx-encoding="multipart/form-data" hx-target="#composer" hx-swap="outerHTML" hx-sync="this:drop" hx-disabled-elt="find button[type='submit']">{{template "csrf" .}}<input type="hidden" name="submission" value="{{.Submission}}"><label class="composer-label" for="post-body">Something to share?</label><textarea id="post-body" name="body" rows="3" maxlength="10000" placeholder="A thought, a photograph, a bit of your day…" x-model="body">{{.Body}}</textarea><div id="composer-error" aria-live="polite">{{template "error" .}}</div><p class="comfy-notice comfy-notice-error error" x-show="error" x-text="error" x-cloak role="alert"></p><label class="file-label" for="photos">Add photos <span class="muted">up to {{photoCount}} JPEGs or PNGs, {{photoLimit}} each</span></label><p class="muted photo-note">Shared copies are resized. Keep your originals.</p><input id="photos" x-ref="files" type="file" name="photos" accept="image/jpeg,image/png" multiple data-max-photos="{{photoCount}}" data-max-bytes="{{photoBytes}}" data-max-label="{{photoLimit}}" @change="choose($event)">
 <div class="photo-drafts"><template x-for="photo in photos" :key="photo.id"><div class="photo-draft"><img :src="photo.preview" alt="Selected photo preview"><div><label :for="photo.inputID">Photo description</label><input :id="photo.inputID" name="photo_alt" :value="photo.alt" @input="describe(photo.id, $event.target.value)" maxlength="1000" placeholder="What is in this photograph?"><div class="draft-actions"><button type="button" class="text-button" @click="move(photo.id, -1)">Earlier</button><button type="button" class="text-button" @click="move(photo.id, 1)">Later</button><button type="button" class="text-button" @click="remove(photo.id)">Remove</button></div></div></div></template></div>
+<details class="event-fields clip-fields"><summary>Add video clips</summary><label for="clips">Clips <span class="muted">up to {{clipCount}} WebM or MP4 files, {{clipLimit}} each and {{clipPostLimit}} together</span></label><input id="clips" type="file" name="clips" accept="video/webm,video/mp4" multiple data-max-clips="{{clipCount}}" data-max-bytes="{{clipBytes}}" data-max-label="{{clipLimit}}" @change="chooseClips($event)" aria-describedby="clips-help"><p class="field-help" id="clips-help">Clips are shared as they are, without converting them, and count toward the post's {{photoCount}} photos and clips. Folkweave removes the titles, dates, locations and other details it can find, and refuses clips with subtitle or data tracks.</p>{{range clipCount}}<label for="clip-alt-{{.}}">Clip {{photoNumber .}} description</label><input id="clip-alt-{{.}}" name="clip_alt" maxlength="1000">{{end}}</details>
 <noscript><details><summary>Add photo descriptions</summary><div class="fallback-descriptions">{{range photoCount}}<label>Photo {{photoNumber .}} description<input name="photo_alt" maxlength="1000"></label>{{end}}</div></details></noscript>
 {{template "event-fields" .}}
 {{template "poll-fields" .}}
@@ -66,6 +67,7 @@
     </section>{{end}}
     {{template "poll" .}}
     {{template "post-photos" (photoGallery .Post.ID .Post.Photos)}}
+    {{template "post-clips" .Post.Clips}}
   {{end}}
   <footer class="post-footer">
     <a href="{{listPostLink (printf "%s#replies" .Post.URL) .ReadingList $anchor}}">{{if .Post.ReplyCount}}{{.Post.ReplyCount}} {{if eq .Post.ReplyCount 1}}reply{{else}}replies{{end}}{{else if .ReadOnly}}View post{{else}}Reply{{end}}</a>
@@ -85,6 +87,7 @@
     {{with .Original.Album}}{{template "album-card" .}}{{end}}
     {{with .Original.Poll}}<p class="repost-poll">Poll: {{.Question}} · <a href="{{listPostLink (printf "/posts/%d#poll-%d" $.Post.Repost.PostID $.Post.Repost.PostID) $.ReadingList (printf "post-%d" $.Post.ID)}}">{{if .Closed}}See the results{{else}}Vote on the original{{end}}</a></p>{{end}}
     {{template "post-photos" (photoGallery .PostID .Original.Photos)}}
+    {{template "post-clips" .Original.Clips}}
   </div>{{else}}<p class="muted">The original {{.Kind}} was removed.</p>{{end}}{{end}}
 {{end}}
 
@@ -147,3 +150,4 @@
 <p class="muted">{{.Voters}} {{if eq .Voters 1}}person has{{else}}people have{{end}} voted.{{if .Multiple}} Each percentage is a share of the people who voted, so together they can pass 100%.{{end}}</p>
 <ol>{{range .Choices}}<li><div class="poll-result-line"><span class="poll-result-label">{{.Label}}{{if .Selected}} <span class="muted">(your vote)</span>{{end}}</span><span class="poll-result-count">{{.Votes}} {{if eq .Votes 1}}vote{{else}}votes{{end}}, {{.Percent}}%</span></div><meter min="0" max="100" value="{{.Percent}}" aria-hidden="true"></meter>{{if .Voters}}<p class="poll-voters">Chosen by {{.VoterList}}</p>{{end}}</li>{{end}}</ol>
 </div>{{end}}{{end}}
+{{define "post-clips"}}{{range .}}<figure class="clip"><video controls preload="none" playsinline{{if .Poster}} poster="{{.PosterURL}}"{{end}}{{if and .Width .Height}} width="{{.Width}}" height="{{.Height}}"{{end}}{{if .Alt}} aria-label="{{.Alt}}"{{end}}><source src="{{.URL}}" type="{{.MIME}}"><a href="{{.URL}}" download="clip{{.Extension}}">Download the clip</a></video>{{if .Alt}}<figcaption>{{.Alt}}</figcaption>{{end}}</figure>{{end}}{{end}}

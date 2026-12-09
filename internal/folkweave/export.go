@@ -123,6 +123,11 @@ func (s *Store) writeAccountArchive(ctx context.Context, dst io.Writer, user Use
 				return err
 			}
 		}
+		for _, clip := range post.Clips {
+			if err := s.writeExportedClip(ctx, archive, clip); err != nil {
+				return err
+			}
+		}
 	}
 	return archive.Close()
 }

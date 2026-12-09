@@ -221,6 +221,12 @@ details p { margin-top: 10px; }
 .event-response { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
 .event-response button[aria-pressed="true"] { text-decoration: underline; font-weight: 700; }
 
+/* Video clips: the player fills the post's width and keeps the clip's shape. */
+.clip { margin: 20px 0 0; }
+.clip video { display: block; width: 100%; height: auto; max-height: 70vh; border-radius: 7px; background: var(--soft); }
+.clip figcaption { margin-top: .5rem; color: var(--comfy-muted); font-size: var(--comfy-text-sm); overflow-wrap: anywhere; }
+.clip-fields input[name=clip_alt] { font-size: var(--comfy-text-sm); }
+
 /* A poll: the choices to vote on, then the results as bars with the voters' names. */
 .post-poll { display: grid; gap: .6rem; margin-block: 1rem; padding: .85rem 1rem; border: 1px solid var(--comfy-border); border-radius: .6rem; overflow-wrap: anywhere; }
 .post-poll h2 { margin: 0; }

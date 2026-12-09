@@ -8,13 +8,15 @@ database that a newer one has upgraded.
 
 Paste an Imvault album share link into a post and Folkweave shows the album's cover, title, and size as a card. The card lasts as long as the link: once the link expires or its owner revokes it, the post shows the plain link again and Folkweave deletes its copy. Folkweave fetches the card in the background, so sharing never waits for Imvault, and an edit made while a card is being fetched always wins. This needs Imvault in `FOLKWEAVE_APPS`; see [Comfyware connections](suite.md#imvault-album-cards).
 
+Share up to three short WebM or MP4 video clips in a post, up to 20 MiB each and 40 MiB together. Clips are kept as shared, without converting them, after Folkweave removes the titles, dates, locations and other metadata it can find. They load only when someone presses play, and seeking fetches only what is shown. When ffmpeg is installed, each clip gets a poster from its first frame. See [video clips](clips.md).
+
 Ask the group a question with a poll: two to ten answers, single or multiple choice, and an optional closing time in your time zone. Members can change their vote until the poll closes, and the person who asked or an owner can close it early. Results show counts, percentages, and who chose what, because votes are not anonymous. Voting works without JavaScript and refreshes in place with it. See [polls](polls.md).
 
 Search's From and Through dates now work. They compared post times in the wrong unit, so Through hid every post and From kept every post.
 
 The timeline, Saved, Catch up, On this day, and people's pages load a page of posts with a fixed number of database queries instead of two more per post, and On this day reads only the matching days instead of every post. With 10,000 posts and 30,000 replies, On this day went from about 30 ms to under 2 ms. Run `make test-scale` to measure a large group yourself.
 
-Back up your data directory before upgrading. Schema 7 stores album cards. Schema 8 adds indexes for photo lists and post dates. Schema 9 stores polls and votes.
+Back up your data directory before upgrading. Schema 7 stores album cards. Schema 8 adds indexes for photo lists and post dates. Schema 9 stores polls and votes. Schema 10 stores video clips.
 
 This release uses Comfylib 0.14.0.
 

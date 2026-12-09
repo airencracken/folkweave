@@ -59,8 +59,11 @@ type App struct {
 	Backups          *autobackup.Runner
 	// albums is the configured Imvault, for album link cards; nil without one.
 	albums *albumSource
-	// background fetches album cards off the request path.
+	// background fetches album cards and makes clip posters off the
+	// request path.
 	background *backgroundWork
+	// posters makes a clip's poster from its first frame; nil without ffmpeg.
+	posters posterMaker
 }
 type requestState struct {
 	User *User
@@ -145,7 +148,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	functions := template.FuncMap{"eventInputTime": eventInputTime, "themePicker": ui.ThemePicker, "photoLimit": func() string { return ui.Size(MaxPhotoBytes) }, "photoBytes": func() int64 { return MaxPhotoBytes }, "photoCount": func() int { return MaxPhotos }, "photoNumber": func(index int) int { return index + 1 }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "linkify": linkify, "canEdit": func(u *User, p Post) bool { return u != nil && u.ID == p.Author.ID && p.Repost == nil }, "canDelete": func(u *User, id int64) bool { return u != nil && (u.Owner() || u.ID == id) }}
+	functions := template.FuncMap{"eventInputTime": eventInputTime, "themePicker": ui.ThemePicker, "photoLimit": func() string { return ui.Size(MaxPhotoBytes) }, "clipLimit": func() string { return ui.Size(MaxClipBytes) }, "clipPostLimit": func() string { return ui.Size(MaxPostClipBytes) }, "clipCount": func() int { return MaxClips }, "clipBytes": func() int64 { return MaxClipBytes }, "photoBytes": func() int64 { return MaxPhotoBytes }, "photoCount": func() int { return MaxPhotos }, "photoNumber": func(index int) int { return index + 1 }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "linkify": linkify, "canEdit": func(u *User, p Post) bool { return u != nil && u.ID == p.Author.ID && p.Repost == nil }, "canDelete": func(u *User, id int64) bool { return u != nil && (u.Owner() || u.ID == id) }}
 	functions["photoGallery"] = func(id int64, photos []Photo) photoGallery { return photoGallery{PostID: id, Photos: photos} }
 	functions["photoViewURL"] = photoViewURL
 	functions["readingLink"] = readingLink
@@ -166,7 +169,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 			return nil, err
 		}
 	}
-	a := &App{albums: albums, background: newBackgroundWork(albumFetchWorkers, albumFetchQueue), readOnly: readOnly, store: store, config: c, base: u, templates: bound, dummyHash: dummy, resolver: clientip.Resolver{Trusted: trusted}, uploads: make(chan struct{}, 2), exports: make(chan struct{}, 1), monitor: analytics.NewMonitor(store.db)}
+	a := &App{albums: albums, background: newBackgroundWork(albumFetchWorkers, albumFetchQueue), posters: ffmpegPoster(), readOnly: readOnly, store: store, config: c, base: u, templates: bound, dummyHash: dummy, resolver: clientip.Resolver{Trusted: trusted}, uploads: make(chan struct{}, 2), exports: make(chan struct{}, 1), monitor: analytics.NewMonitor(store.db)}
 	a.problems = problem.Writer{Layout: func(w http.ResponseWriter, r *http.Request, page problem.Page) error {
 		return a.renderTo(w, r, page.Status, Page{View: "error-page", Title: page.Title, Error: page.Message})
 	}}
@@ -186,6 +189,8 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 		mux.HandleFunc("GET /posts/{id}/poll", a.pollResults)
 		mux.HandleFunc("GET /posts/{id}/photos/{photo}", a.viewPhoto)
 		mux.HandleFunc("GET /photos/{id}", a.photo)
+		mux.HandleFunc("GET /clips/{id}", a.clip)
+		mux.HandleFunc("GET /clips/{id}/poster", a.clipPoster)
 		mux.HandleFunc("GET /people", a.people)
 		mux.HandleFunc("GET /people/{id}", a.person)
 		a.handler = a.middleware(mux)
@@ -224,6 +229,8 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("POST /replies/{id}/delete", a.private(a.deleteReply))
 	mux.HandleFunc("GET /posts/{id}/photos/{photo}", a.private(a.viewPhoto))
 	mux.HandleFunc("GET /photos/{id}", a.private(a.photo))
+	mux.HandleFunc("GET /clips/{id}", a.private(a.clip))
+	mux.HandleFunc("GET /clips/{id}/poster", a.private(a.clipPoster))
 	mux.HandleFunc("GET /posts/{id}/album/{tile}", a.private(a.albumTile))
 	mux.HandleFunc("GET /people", a.private(a.people))
 	mux.HandleFunc("GET /people/{id}", a.private(a.person))
@@ -282,7 +289,7 @@ func (a *App) cookie(w http.ResponseWriter, name, value string, maxAge int) {
 
 func (a *App) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
@@ -331,7 +338,7 @@ func (a *App) middleware(next http.Handler) http.Handler {
 			limit := int64(256 << 10)
 			multipart := strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data")
 			if multipart && r.URL.Path == "/posts" && st.User != nil {
-				limit = MaxPhotos*MaxPhotoBytes + (1 << 20)
+				limit = MaxPhotos*MaxPhotoBytes + MaxPostClipBytes + (1 << 20)
 				select {
 				case a.uploads <- struct{}{}:
 					defer func() { <-a.uploads }()
@@ -358,8 +365,8 @@ func (a *App) middleware(next http.Handler) http.Handler {
 				return
 			}
 			for key, values := range r.PostForm {
-				// Photo descriptions and poll answers are the only lists.
-				if key != "photo_alt" && key != "choice" && len(values) != 1 {
+				// Photo and clip descriptions and poll answers are the only lists.
+				if key != "photo_alt" && key != "clip_alt" && key != "choice" && len(values) != 1 {
 					slog.Warn("rejected form with a repeated field", "path", r.URL.Path, "field", logValue(key))
 					a.formError(w, r, 400, malformedSubmission)
 					return
@@ -376,7 +383,7 @@ func (a *App) private(next http.HandlerFunc) http.HandlerFunc {
 				a.problems.Write(w, r, http.StatusUnauthorized, "Sign in first.", nil)
 				return
 			}
-			if strings.HasPrefix(r.URL.Path, "/photos/") {
+			if strings.HasPrefix(r.URL.Path, "/photos/") || strings.HasPrefix(r.URL.Path, "/clips/") {
 				http.NotFound(w, r)
 				return
 			}

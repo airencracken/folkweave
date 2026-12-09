@@ -3,7 +3,7 @@ import { act, assertReadingPosition, checkSuiteControls } from '../browser-contr
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -546,3 +546,50 @@ for (const javascript of [true, false]) {
     }
   });
 }
+
+test('share a video clip that plays only when asked', async () => {
+  const clip = await readFile(root + 'internal/folkweave/testdata/clip.webm');
+  for (const [width, colorScheme] of [[320, 'light'], [1280, 'dark']]) {
+    const context = await browser.newContext({ storageState: signedInState, viewport: { width, height: 1000 }, colorScheme });
+    try {
+      const page = await context.newPage();
+      const errors = []; page.on('pageerror', error => errors.push(error.message));
+      await page.addInitScript(() => { window.cspViolations = []; document.addEventListener('securitypolicyviolation', event => window.cspViolations.push(event.violatedDirective)); });
+      const requests = []; page.on('request', request => { if (new URL(request.url()).pathname.match(/^\/clips\/[0-9a-f]{32}$/)) requests.push(request.url()); });
+      await page.goto(origin + '/');
+      await act(page.getByText('Add video clips', { exact: true }), 'click');
+      await act(page.locator('#clips'), 'setInputFiles', { name: 'pattern.png.webm', mimeType: 'video/webm', buffer: Buffer.from('not a clip') });
+      await act(page.getByRole('button', { name: 'Share', exact: true }), 'click');
+      await page.locator('#composer-error').getByText('Choose WebM or MP4 video clips.', { exact: false }).waitFor();
+      const body = `A short test pattern ${width}`;
+      await act(page.locator('#post-body'), 'fill', body);
+      await act(page.getByText('Add video clips', { exact: true }), 'click');
+      await act(page.locator('#clips'), 'setInputFiles', { name: 'pattern.webm', mimeType: 'video/webm', buffer: clip });
+      await act(page.getByLabel('Clip 1 description', { exact: true }), 'fill', 'Colour bars counting to one second');
+      await act(page.getByRole('button', { name: 'Share', exact: true }), 'click');
+      const post = page.locator('article').filter({ hasText: body });
+      const video = post.locator('video');
+      await video.waitFor();
+      assert.equal(await video.getAttribute('preload'), 'none');
+      assert.equal(await video.getAttribute('aria-label'), 'Colour bars counting to one second');
+      await page.reload();
+      const reloaded = page.locator('article').filter({ hasText: body }).locator('video');
+      await reloaded.waitFor();
+      assert.match(await reloaded.getAttribute('poster') || '', /^\/clips\/[0-9a-f]{32}\/poster$/, 'the poster is made in the background');
+      assert.deepEqual(requests, [], 'the clip loaded before anyone pressed play');
+      const size = await reloaded.evaluate(element => new Promise((resolve, reject) => {
+        element.addEventListener('loadedmetadata', () => resolve([element.videoWidth, element.videoHeight]), { once: true });
+        element.addEventListener('error', () => reject(new Error('the clip did not load: ' + (element.error && element.error.code))), { once: true });
+        element.load();
+      }));
+      assert.deepEqual(size, [64, 48]);
+      await reloaded.scrollIntoViewIfNeeded();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'horizontal overflow');
+      assert.deepEqual(errors, [], 'browser exceptions');
+      assert.deepEqual(await page.evaluate(() => window.cspViolations), [], 'CSP violations');
+      await page.locator('article').filter({ hasText: body }).screenshot({ path: root + `dist/screenshots/clip-${width}-${colorScheme}.png` });
+    } finally {
+      await context.close();
+    }
+  }
+});

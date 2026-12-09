@@ -23,6 +23,12 @@
         this.photos = files.map(file => { const id = ++sequence; return { id, inputID: 'photo-alt-' + id, file, alt: '', preview: env.URL.createObjectURL(file) }; });
         this.error = ''; this.clean = false;
       },
+      chooseClips(event) {
+        const data = event.target.dataset || {}, files = Array.from(event.target.files || []);
+        const limit = Number(data.maxBytes) || 20971520, count = Number(data.maxClips) || 3, label = data.maxLabel || '20 MiB';
+        this.error = files.length > count || files.some(file => file.size > limit || !['video/webm', 'video/mp4'].includes(file.type))
+          ? 'Choose up to ' + count + ' WebM or MP4 clips, no larger than ' + label + ' each.' : '';
+      },
       sync() { const data = new env.DataTransfer(); this.photos.forEach(photo => data.items.add(photo.file)); if (this.$refs && this.$refs.files) this.$refs.files.files = data.files; },
       describe(id, value) { const photo = this.photos.find(photo => photo.id === id); if (photo) photo.alt = value; },
       move(id, direction) { const index = this.photos.findIndex(photo => photo.id === id); const next = index + direction; if (index < 0 || next < 0 || next >= this.photos.length) return; const copy = this.photos.slice(); [copy[index], copy[next]] = [copy[next], copy[index]]; this.photos = copy; this.sync(); },

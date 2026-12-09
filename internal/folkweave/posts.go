@@ -55,6 +55,7 @@ type Post struct {
 	Edited     bool      `json:"edited"`
 	Revision   int64     `json:"revision"`
 	Photos     []Photo   `json:"photos"`
+	Clips      []Clip    `json:"clips"`
 	ReplyCount int       `json:"reply_count"`
 	Saved      bool      `json:"saved"`
 	Replies    []Reply   `json:"replies,omitempty"`
@@ -117,13 +118,19 @@ func postFingerprint(body string, photos []Photo) string {
 }
 
 func (s *Store) CreatePost(ctx context.Context, author int64, body, key string, photos []Photo) (int64, error) {
-	return s.createPost(ctx, author, body, key, photos, nil, nil)
+	return s.createPost(ctx, author, body, key, photos, nil, nil, nil)
 }
 
-func (s *Store) createPost(ctx context.Context, author int64, body, key string, photos []Photo, event *Event, poll *pollSpec) (int64, error) {
+func (s *Store) createPost(ctx context.Context, author int64, body, key string, photos []Photo, clips []Clip, event *Event, poll *pollSpec) (int64, error) {
 	body = strings.TrimSpace(body)
-	if !validText(body, MaxPostCharacters, true) || !validToken(key) || len(photos) > MaxPhotos || (body == "" && len(photos) == 0 && event == nil && poll == nil) || (event != nil && !event.valid()) {
+	// Clips count with photos toward a post's ten attachments.
+	if !validText(body, MaxPostCharacters, true) || !validToken(key) || len(photos)+len(clips) > MaxPhotos || (body == "" && len(photos) == 0 && len(clips) == 0 && event == nil && poll == nil) || (event != nil && !event.valid()) || clipSizes(clips) != nil {
 		return 0, ErrInvalid
+	}
+	for _, c := range clips {
+		if !validText(c.Alt, 1000, false) {
+			return 0, ErrInvalid
+		}
 	}
 	for _, p := range photos {
 		if !validText(p.Alt, 1000, false) || len(p.Data) == 0 || len(p.Data) > 8<<20 || p.Width < 1 || p.Height < 1 || p.Width > 1920 || p.Height > 1920 {
@@ -137,6 +144,9 @@ func (s *Store) createPost(ctx context.Context, author int64, body, key string, 
 	}
 	if poll != nil {
 		print = fingerprint([]byte(print), []byte("poll"), poll.fingerprint())
+	}
+	for _, c := range clips {
+		print = fingerprint([]byte(print), []byte("clip"), []byte(c.Alt), c.Data)
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -176,6 +186,9 @@ func (s *Store) createPost(ctx context.Context, author int64, body, key string, 
 		}
 	}
 	if err := addPoll(ctx, tx, id, poll); err != nil {
+		return 0, err
+	}
+	if err := addClips(ctx, tx, id, clips); err != nil {
 		return 0, err
 	}
 	for i, p := range photos {
@@ -228,7 +241,7 @@ func scanPost(row scanner) (Post, error) {
 		p.Event = &event
 	}
 	p.Created = time.UnixMilli(stamp)
-	p.Photos = []Photo{}
+	p.Photos, p.Clips = []Photo{}, []Clip{}
 	if share.Kind != "" {
 		p.Repost = &share
 		if share.PostID != 0 {
@@ -460,7 +473,7 @@ func (s *Store) editPost(ctx context.Context, actor, id, revision int64, body st
 	var owner int64
 	var photos int
 	var repost, hasEvent, hasPoll bool
-	if err = tx.QueryRowContext(ctx, `SELECT user_id,(SELECT count(*) FROM photos WHERE post_id=posts.id),repost_kind IS NOT NULL,
+	if err = tx.QueryRowContext(ctx, `SELECT user_id,(SELECT count(*) FROM photos WHERE post_id=posts.id)+(SELECT count(*) FROM clips WHERE post_id=posts.id),repost_kind IS NOT NULL,
 		EXISTS(SELECT 1 FROM post_events WHERE post_id=posts.id),EXISTS(SELECT 1 FROM post_polls WHERE post_id=posts.id)
 		FROM posts WHERE id=?`, id).Scan(&owner, &photos, &repost, &hasEvent, &hasPoll); err != nil {
 		return err

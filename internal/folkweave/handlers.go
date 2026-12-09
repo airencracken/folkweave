@@ -160,6 +160,7 @@ func (a *App) updates(w http.ResponseWriter, r *http.Request) {
 func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 	body, key := r.PostForm.Get("body"), r.PostForm.Get("submission")
 	var photos []Photo
+	var clips []Clip
 	if r.MultipartForm != nil {
 		files, alts := r.MultipartForm.File["photos"], r.PostForm["photo_alt"]
 		if len(files) > MaxPhotos || len(alts) > MaxPhotos {
@@ -167,7 +168,7 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for name := range r.MultipartForm.File {
-			if name != "photos" {
+			if name != "photos" && name != "clips" {
 				slog.Warn("rejected post with an unexpected attachment field", "field", logValue(name))
 				a.postError(w, r, body, key, malformedSubmission)
 				return
@@ -206,6 +207,11 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		var message string
+		if clips, message = readClips(r, len(files)); message != "" {
+			a.postError(w, r, body, key, message)
+			return
+		}
 	}
 	event, err := parseEvent(r.PostForm, preferredTimezone(r))
 	if err != nil {
@@ -222,7 +228,7 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 		a.postDraftError(w, r, Page{Body: body, Submission: key, PollDraft: draft}, sentence(strings.TrimSuffix(err.Error(), ": "+ErrInvalid.Error())))
 		return
 	}
-	postID, err := a.store.createPost(r.Context(), state(r).User.ID, body, key, photos, event, poll)
+	postID, err := a.store.createPost(r.Context(), state(r).User.ID, body, key, photos, clips, event, poll)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) {
 			message := "Write something or attach a photo. Posts can have up to 10,000 characters."
@@ -236,6 +242,9 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.scheduleAlbumCard(r.Context(), postID, 0, body)
+	if len(clips) > 0 {
+		a.scheduleClipPosters(postID)
+	}
 	if r.Header.Get("HX-Request") != "true" {
 		a.redirect(w, r, "/")
 		return
@@ -253,6 +262,54 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 	a.templates.ExecuteTemplate(w, preferredTimezone(r), "composer", p)
 	a.templates.ExecuteTemplate(w, preferredTimezone(r), "feed", p)
 }
+
+// readClips reads and checks the clips of a new post. A non-empty message
+// says what to change.
+func readClips(r *http.Request, photos int) ([]Clip, string) {
+	files, alts := r.MultipartForm.File["clips"], r.PostForm["clip_alt"]
+	if len(files) > MaxClips || len(alts) > MaxClips {
+		return nil, fmt.Sprintf("Choose up to %d clips.", MaxClips)
+	}
+	if photos+len(files) > MaxPhotos {
+		return nil, fmt.Sprintf("A post can have up to %d photos and clips together.", MaxPhotos)
+	}
+	var clips []Clip
+	var total int64
+	for i, file := range files {
+		total += file.Size
+		if file.Size > MaxClipBytes {
+			return nil, sentence(errClipTooLarge.Error())
+		}
+		if total > MaxPostClipBytes {
+			return nil, "A post's clips can add up to " + ui.Size(MaxPostClipBytes) + "."
+		}
+		reader, err := file.Open()
+		if err != nil {
+			return nil, malformedSubmission
+		}
+		data, err := io.ReadAll(io.LimitReader(reader, MaxClipBytes+1))
+		_ = reader.Close()
+		if err != nil {
+			return nil, malformedSubmission
+		}
+		alt := ""
+		if i < len(alts) {
+			alt = alts[i]
+		}
+		clip, err := NormalizeClip(data, alt)
+		if err != nil {
+			return nil, sentence(err.Error())
+		}
+		clips = append(clips, clip)
+	}
+	for _, extra := range alts[min(len(files), len(alts)):] {
+		if strings.TrimSpace(extra) != "" {
+			return nil, "Each clip description needs a matching clip."
+		}
+	}
+	return clips, ""
+}
+
 func (a *App) postError(w http.ResponseWriter, r *http.Request, body, key, message string) {
 	a.postDraftError(w, r, Page{Body: body, Submission: key}, message)
 }
@@ -268,7 +325,7 @@ func (a *App) postDraftError(w http.ResponseWriter, r *http.Request, draft Page,
 		a.fail(w, r, err)
 		return
 	}
-	p.Body, p.Submission, p.PollDraft, p.Error = draft.Body, draft.Submission, draft.PollDraft, message+" Please reselect any photos."
+	p.Body, p.Submission, p.PollDraft, p.Error = draft.Body, draft.Submission, draft.PollDraft, message+" Please reselect any photos and clips."
 	a.render(w, r, 422, p)
 }
 func (a *App) post(w http.ResponseWriter, r *http.Request) {

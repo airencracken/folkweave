@@ -27,6 +27,11 @@ A repost includes a `repost` object with `kind` (`post` or `reply`), the origina
 `author_id`, `author_name`, text in `body`, and photo metadata when present.
 When the original is removed, the repost has only `kind`.
 
+Every post has a `clips` array, empty when it has none. Each clip has `id`,
+`alt`, `kind` (`webm` or `mp4`), `size` in bytes, `width` and `height` when
+the file states them, and `poster` (whether `/clips/{id}/poster` exists). The
+clip itself is at `/clips/{id}` and supports range requests.
+
 A post with a poll has a `poll` object with `question`, `multiple`, `closed`,
 `voters` (how many people voted), an optional `closes_at`, and `choices`. Each
 choice has `position`, `label`, `votes`, `percent`, `selected` (your own vote),
