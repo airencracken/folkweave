@@ -4,6 +4,14 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.16.0
+
+Share dates, times, and places in timeline posts. Members can RSVP, download an event as a calendar file, or subscribe to their private events calendar. Event details follow the post’s audience.
+
+Back up your data directory before upgrading. Schema 6 stores events and RSVPs.
+
+This release uses Comfylib 0.13.0.
+
 ## 0.15.0
 
 Open On this day to see posts and photos from the same calendar date in previous years.
