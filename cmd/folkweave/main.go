@@ -150,8 +150,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 			if err = store.SetPassword(ctx, *username, hash); err != nil {
 				return err
 			}
-			fmt.Fprintln(out, "Password changed; earlier sessions have been revoked.")
-			return nil
+			_, err = fmt.Fprintln(out, "Password changed; earlier sessions and API keys have been revoked.")
+			return err
 		}
 		provision := store.Bootstrap
 		if command == "create-owner" {

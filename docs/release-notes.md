@@ -10,6 +10,8 @@ Paste an Imvault album share link into a post and Folkweave shows the album's co
 
 Share up to three short WebM or MP4 video clips in a post, up to 20 MiB each and 40 MiB together. Clips are kept as shared, without converting them, after Folkweave removes the titles, dates, locations and other metadata it can find. They load only when someone presses play, and seeking fetches only what is shown. When ffmpeg is installed, each clip gets a poster from its first frame. See [video clips](clips.md).
 
+Create read-only API keys for your own tools under Account, in API keys. A key reads what you can read, sent as `Authorization: Bearer`, and nothing else. Keys use the shared Comfyware scope rules, show once, and stop working when you revoke them, when an owner resets your password or suspends you. See the [API](api.md).
+
 Other apps can start a post for you: `/share?text=...&url=...` fills in the composer, and you check it and press Share. Imvault's Share to Folkweave uses it. If you aren't signed in, you sign in first and the draft is waiting afterwards. See [Comfyware connections](suite.md#share-to-folkweave).
 
 Ask the group a question with a poll: two to ten answers, single or multiple choice, and an optional closing time in your time zone. Members can change their vote until the poll closes, and the person who asked or an owner can close it early. Results show counts, percentages, and who chose what, because votes are not anonymous. Voting works without JavaScript and refreshes in place with it. See [polls](polls.md).
@@ -18,7 +20,7 @@ Search's From and Through dates now work. They compared post times in the wrong 
 
 The timeline, Saved, Catch up, On this day, and people's pages load a page of posts with a fixed number of database queries instead of two more per post, and On this day reads only the matching days instead of every post. With 10,000 posts and 30,000 replies, On this day went from about 30 ms to under 2 ms. Run `make test-scale` to measure a large group yourself.
 
-Back up your data directory before upgrading. Schema 7 stores album cards. Schema 8 adds indexes for photo lists and post dates. Schema 9 stores polls and votes. Schema 10 stores video clips.
+Back up your data directory before upgrading. Schema 7 stores album cards. Schema 8 adds indexes for photo lists and post dates. Schema 9 stores polls and votes. Schema 10 stores video clips. Schema 11 stores API keys.
 
 This release uses Comfylib 0.14.0.
 

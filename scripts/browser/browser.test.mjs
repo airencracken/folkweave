@@ -632,3 +632,33 @@ test('a share link waits for sign-in, fills the composer, and posts only on Shar
     }
   }
 });
+
+test('create, use and revoke a read-only API key', async () => {
+  for (const [width, colorScheme] of [[320, 'light'], [1280, 'dark']]) {
+    const context = await browser.newContext({ storageState: signedInState, viewport: { width, height: 1000 }, colorScheme });
+    try {
+      const page = await context.newPage();
+      const errors = []; page.on('pageerror', error => errors.push(error.message));
+      await page.goto(origin + '/account');
+      await act(page.getByRole('link', { name: 'Manage API keys', exact: true }), 'click');
+      await act(page.getByLabel('Name', { exact: true }), 'fill', `Kitchen dashboard ${width}`);
+      assert.equal(await page.getByRole('checkbox').isChecked(), true);
+      await act(page.getByRole('button', { name: 'Create key', exact: true }), 'click');
+      const key = await page.getByLabel('New API key', { exact: true }).inputValue();
+      assert.match(key, /^fwk_[0-9a-z]{12}_[0-9a-z]{32}$/);
+      const me = await context.request.get(origin + '/api/v1/me', { headers: { Authorization: 'Bearer ' + key }, storageState: { cookies: [], origins: [] } });
+      assert.equal(me.status(), 200);
+      assert.deepEqual((await me.json()).scopes, ['read']);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'horizontal overflow');
+      await page.screenshot({ path: root + `dist/screenshots/api-keys-${width}-${colorScheme}.png`, fullPage: true });
+      const row = page.locator('.api-key-row').filter({ hasText: `Kitchen dashboard ${width}` });
+      await act(row.getByRole('button', { name: 'Revoke', exact: true }), 'click');
+      await page.waitForURL(origin + '/account/api-keys');
+      assert.equal(await page.locator('.api-key-row').filter({ hasText: `Kitchen dashboard ${width}` }).count(), 0);
+      assert.equal(await page.getByText(key, { exact: false }).count(), 0, 'the key was shown again');
+      assert.deepEqual(errors, [], 'browser exceptions');
+    } finally {
+      await context.close();
+    }
+  }
+});

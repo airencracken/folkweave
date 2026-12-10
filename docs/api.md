@@ -1,12 +1,55 @@
 # HTTP API
 
-A read-only JSON API for signed-in members. Sign in through the browser first;
-the API uses the same session. Requests without a session get 401. Errors are
-JSON with `status` and `error`, and no response is cached.
+A read-only JSON API for members. Use it from the browser with your session,
+or from your own tools with an API key. Errors are JSON with `status` and
+`error`, and no response is cached.
+
+## API keys
+
+Create a key under **Account**, in **API keys**. Name it after the device or
+app that uses it. The key is shown once; Folkweave keeps only a digest. Send
+it as:
+
+```
+Authorization: Bearer fwk_<12 characters>_<32 characters>
+```
+
+Folkweave's API only reads, so a key has one permission:
+
+| Permission | Scope | Allows |
+| --- | --- | --- |
+| Read | `read` | Every route below, plus `/photos/ID`, `/clips/ID` and `/clips/ID/poster` |
+
+Keys use the same scope rules as every Comfyware app (comfylib's
+`apiscope`), so a permission added later is never granted to existing keys.
+A key reads what its member can read and nothing else: it can't open web
+pages, submit forms, post, reply, vote or export. A request that sends a key
+is judged by the key alone, even if it also carries a session cookie.
+`GET /api/v1/me` lists the caller's scopes in `scopes`, such as `["read"]`,
+and says in `key` whether a key was used.
+
+Each member can hold up to 10 keys. A key stops working at once when its
+member revokes it, when an owner suspends the member or resets their password
+(both revoke every key, in the same step that ends their sessions), and while
+the member is suspended. Folkweave has no self-service password change or
+email reset; `set-password` is the only way a password changes.
+
+Refusals follow RFC 6750:
+
+| Situation | Status | `WWW-Authenticate` |
+| --- | --- | --- |
+| No key or session | 401 | `Bearer realm="folkweave"` |
+| A key that is unknown, revoked, malformed, or sent twice | 401 | `Bearer realm="folkweave", error="invalid_token"` |
+| A key without the route's permission | 403 | `Bearer realm="folkweave", error="insufficient_scope", scope="read"` |
+
+A refusal never repeats the key. A photo or clip asked for with a bad key
+answers 404, as it does when signed out.
+
+## Routes
 
 | Method | Route | Result |
 | --- | --- | --- |
-| GET | `/api/v1/me` | Your member profile |
+| GET | `/api/v1/me` | Your member profile, with `scopes` and `key` |
 | GET | `/api/v1/posts` | Up to 20 newest posts |
 | GET | `/api/v1/posts?before=CURSOR` | The next page |
 | GET | `/api/v1/posts/ID` | A post and up to 500 replies, oldest first |
@@ -42,4 +85,4 @@ hashes, session or invitation secrets, or photo bytes. An export holds only
 your own posts, photos, and replies. A repost in an export includes the source
 reference while the original remains available.
 
-Writes go through the browser forms.
+Writes go through the browser forms. A key can't make them.

@@ -91,6 +91,8 @@ before you invite anyone.
 - Pick a display timezone under **Account**, in **Times and dates**.
 - Choose System, Light, or Dark, and a color palette, from the **Account** menu.
 - Download their own posts, photos, clips, and replies from **Account**.
+- Create read-only API keys for their own tools, such as a dashboard widget,
+  under **Account**, in **API keys**. See the [API](docs/api.md).
 
 The timeline is newest first and has an end. Posting, replying, and every
 other form work without JavaScript.
@@ -115,11 +117,12 @@ Owners see **Admin** in the main navigation. It holds three pages:
   link is shown once.
 - **Metrics**: health totals for the installation.
 
-Suspend or restore a member under **People**. Suspending ends their sessions
-and keeps their posts.
+Suspend or restore a member under **People**. Suspending ends their sessions,
+revokes their API keys, and keeps their posts.
 
-To reset a password, run this as the account that owns the data directory. It
-ends that member's sessions:
+To reset a password, run this as the account that owns the data directory. A
+reset usually means the account may have been compromised, so it ends that
+member's sessions and revokes their API keys in one step:
 
 ```sh
 ./dist/folkweave set-password --data-dir ./data --username member

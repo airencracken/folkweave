@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/airencracken/comfylib/admin"
 	"github.com/airencracken/comfylib/analytics"
+	"github.com/airencracken/comfylib/apiscope"
 	"github.com/airencracken/comfylib/displaytime"
 	"github.com/airencracken/comfylib/problem"
 	"github.com/airencracken/comfylib/ratelimit"
@@ -62,12 +63,17 @@ type App struct {
 	// background fetches album cards and makes clip posters off the
 	// request path.
 	background *backgroundWork
+	// api serves /api/v1/, each route behind the scope it declares.
+	api *apiscope.Router
 	// posters makes a clip's poster from its first frame; nil without ffmpeg.
 	posters posterMaker
 }
 type requestState struct {
 	User *User
 	CSRF string
+	// Key is set when the request was made with an API key rather than a
+	// browser session.
+	Key bool
 }
 
 func (s requestState) viewerID() int64 {
@@ -85,6 +91,9 @@ func state(r *http.Request) requestState {
 }
 
 type Page struct {
+	APIKeys                                                                   []APIKey
+	APIScopes                                                                 []apiscope.Scope
+	NewAPIKey                                                                 string
 	Pins                                                                      []pinnedPost
 	PostPinned                                                                bool
 	FactorEnabled                                                             bool
@@ -196,6 +205,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 		a.handler = a.middleware(mux)
 		return a, nil
 	}
+	a.api = a.newAPIRouter()
 	mux.HandleFunc("GET /login", a.loginForm)
 	mux.HandleFunc("POST /login", a.login)
 	mux.HandleFunc("GET /join", a.joinForm)
@@ -229,9 +239,9 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("POST /replies/{id}/delete", a.private(a.deleteReply))
 	mux.HandleFunc("GET /posts/{id}/photos/{photo}", a.private(a.viewPhoto))
 	mux.HandleFunc("GET /share", a.share)
-	mux.HandleFunc("GET /photos/{id}", a.private(a.photo))
-	mux.HandleFunc("GET /clips/{id}", a.private(a.clip))
-	mux.HandleFunc("GET /clips/{id}/poster", a.private(a.clipPoster))
+	mux.HandleFunc("GET /photos/{id}", a.private(a.keyed("read", a.photo)))
+	mux.HandleFunc("GET /clips/{id}", a.private(a.keyed("read", a.clip)))
+	mux.HandleFunc("GET /clips/{id}/poster", a.private(a.keyed("read", a.clipPoster)))
 	mux.HandleFunc("GET /posts/{id}/album/{tile}", a.private(a.albumTile))
 	mux.HandleFunc("GET /people", a.private(a.people))
 	mux.HandleFunc("GET /people/{id}", a.private(a.person))
@@ -246,9 +256,10 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("GET /admin/metrics", a.owner(a.metrics))
 	mux.HandleFunc("GET /settings", a.owner(a.settings))
 	mux.HandleFunc("POST /settings", a.owner(a.configure))
-	mux.HandleFunc("GET /api/v1/posts", a.private(a.apiPosts))
-	mux.HandleFunc("GET /api/v1/posts/{id}", a.private(a.apiPost))
-	mux.HandleFunc("GET /api/v1/me", a.private(func(w http.ResponseWriter, r *http.Request) { a.json(w, state(r).User) }))
+	mux.HandleFunc("GET /account/api-keys", a.private(a.apiKeys))
+	mux.HandleFunc("POST /account/api-keys", a.private(a.createAPIKey))
+	mux.HandleFunc("POST /account/api-keys/{id}/revoke", a.private(a.revokeAPIKey))
+	mux.Handle("/api/v1/", a.api)
 	if err = a.registerTwoFactor(mux); err != nil {
 		return nil, err
 	}
@@ -310,7 +321,25 @@ func (a *App) middleware(next http.Handler) http.Handler {
 		}
 		st := requestState{}
 		basis := ""
-		if c, err := r.Cookie(a.cookieName("session")); err == nil && validToken(c.Value) {
+		var grant apiscope.Grant
+		keyed := keyPath(r) && apiBearer.Presented(r)
+		if keyed {
+			// A request that offers a key is judged by the key alone, even
+			// when it also carries a session cookie.
+			if presented, err := apiBearer.Token(r); err == nil {
+				u, held, err := a.store.KeyUser(r.Context(), presented, time.Now())
+				if err == nil {
+					u.Timezone, err = a.store.Timezone(r.Context(), u.ID)
+				}
+				switch {
+				case err == nil:
+					st.User, st.Key, grant = &u, true, held
+				case !errors.Is(err, sql.ErrNoRows):
+					a.fail(w, r, err)
+					return
+				}
+			}
+		} else if c, err := r.Cookie(a.cookieName("session")); err == nil && validToken(c.Value) {
 			u, err := a.store.Session(r.Context(), token.Hash(c.Value))
 			if err == nil {
 				u.Timezone, err = a.store.Timezone(r.Context(), u.ID)
@@ -334,7 +363,15 @@ func (a *App) middleware(next http.Handler) http.Handler {
 			}
 		}
 		st.CSRF = token.SessionCSRF(basis, "folkweave-csrf-v1")
-		r = r.WithContext(context.WithValue(r.Context(), contextKey{}, st))
+		ctx := context.WithValue(r.Context(), contextKey{}, st)
+		if st.User != nil && !st.Key {
+			// A signed-in browser may read everything a key could.
+			grant = Scopes.All()
+		}
+		if grant.Valid() {
+			ctx = apiscope.WithGrant(ctx, grant)
+		}
+		r = r.WithContext(ctx)
 		if r.Method == "POST" {
 			limit := int64(256 << 10)
 			multipart := strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data")
@@ -366,8 +403,8 @@ func (a *App) middleware(next http.Handler) http.Handler {
 				return
 			}
 			for key, values := range r.PostForm {
-				// Photo and clip descriptions and poll answers are the only lists.
-				if key != "photo_alt" && key != "clip_alt" && key != "choice" && len(values) != 1 {
+				// Photo and clip descriptions, poll answers and key permissions are the only lists.
+				if key != "photo_alt" && key != "clip_alt" && key != "choice" && key != "scope" && len(values) != 1 {
 					slog.Warn("rejected form with a repeated field", "path", r.URL.Path, "field", logValue(key))
 					a.formError(w, r, 400, malformedSubmission)
 					return

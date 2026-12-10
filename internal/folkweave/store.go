@@ -377,7 +377,9 @@ func (s *Store) DeleteSession(ctx context.Context, hash string) error {
 	return err
 }
 
-// SetPassword is an administrative CLI operation; every existing session is revoked.
+// SetPassword is an administrative CLI operation. A reset usually means the
+// account may have been compromised, so every session and API key is
+// revoked in the same transaction.
 func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 	if _, err := bcrypt.Cost([]byte(hash)); err != nil {
 		return ErrInvalid
@@ -395,6 +397,9 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", id); err != nil {
+		return err
+	}
+	if err = revokeAPIKeys(ctx, tx, id); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -451,6 +456,13 @@ func (s *Store) SetDisabled(ctx context.Context, actor, id int64, disabled bool)
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", id); err != nil {
 		return err
+	}
+	if disabled {
+		// Suspension ends API keys as it ends sessions; a restored member
+		// makes new ones.
+		if err = revokeAPIKeys(ctx, tx, id); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

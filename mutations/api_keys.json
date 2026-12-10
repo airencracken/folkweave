@@ -1,0 +1,146 @@
+[
+  {
+    "name": "keys of suspended members are refused",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "WHERE k.prefix=? AND u.disabled=0\"",
+    "after": "WHERE k.prefix=?\"",
+    "package": "./internal/folkweave",
+    "run": "^TestSuspensionAndPasswordResetsEndKeys$"
+  },
+  {
+    "name": "the whole key is checked, not just its prefix",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\tif !token.VerifyPrefixed(presented, hash) {",
+    "after": "\tif false {",
+    "package": "./internal/folkweave",
+    "run": "^TestOnlyIssuedKeysAuthenticateProperty$"
+  },
+  {
+    "name": "unreadable scope lists are no key",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\tgrant, err := Scopes.Parse(scopes)\n\tif err != nil {",
+    "after": "\tgrant, err := Scopes.Parse(scopes)\n\tif err != nil && false {",
+    "package": "./internal/folkweave",
+    "run": "^TestKeyUserRefusesStoredGarbage$"
+  },
+  {
+    "name": "members hold at most ten keys",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\tif count >= maxAPIKeys {",
+    "after": "\tif count > maxAPIKeys {",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeyFormRefusals$"
+  },
+  {
+    "name": "keys need a name",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\tif name == \"\" || !validText(name, maxAPIKeyName, false) || !grant.Valid() || grant.Empty() {",
+    "after": "\tif !grant.Valid() || grant.Empty() {",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeyFormRefusals$"
+  },
+  {
+    "name": "members revoke only their own keys",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\"DELETE FROM api_keys WHERE id=? AND user_id=?\", id, userID",
+    "after": "\"DELETE FROM api_keys WHERE id=? OR user_id=?\", id, userID",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeysThroughTheRouter$"
+  },
+  {
+    "name": "last use is recorded",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\tif !used.Valid || now.Sub(time.UnixMilli(used.Int64)) >= apiKeyUseUpdate {",
+    "after": "\tif used.Valid && now.Sub(time.UnixMilli(used.Int64)) >= apiKeyUseUpdate {",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeysThroughTheRouter$"
+  },
+  {
+    "name": "keys only reach the API and its media",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\treturn strings.HasPrefix(r.URL.Path, \"/api/\") || strings.HasPrefix(r.URL.Path, \"/photos/\") || strings.HasPrefix(r.URL.Path, \"/clips/\")",
+    "after": "\treturn true",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeysThroughTheRouter$"
+  },
+  {
+    "name": "keys reach photos",
+    "file": "internal/folkweave/api_keys.go",
+    "before": " || strings.HasPrefix(r.URL.Path, \"/photos/\")",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeysThroughTheRouter$"
+  },
+  {
+    "name": "a key is judged alone beside a session",
+    "file": "internal/folkweave/web.go",
+    "before": "\t\t} else if c, err := r.Cookie(a.cookieName(\"session\")); err == nil && validToken(c.Value) {",
+    "after": "\t\t}\n\t\tif c, err := r.Cookie(a.cookieName(\"session\")); err == nil && validToken(c.Value) && st.User == nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeysThroughTheRouter$"
+  },
+  {
+    "name": "sessions read the API",
+    "file": "internal/folkweave/web.go",
+    "before": "\t\t\tgrant = Scopes.All()",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeysThroughTheRouter$"
+  },
+  {
+    "name": "media routes check the key's scope",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\t\tif state(r).Key {\n\t\t\trequired.ServeHTTP(w, r)",
+    "after": "\t\tif false {\n\t\t\trequired.ServeHTTP(w, r)",
+    "package": "./internal/folkweave",
+    "run": "^TestMediaRoutesCheckTheKeysScope$"
+  },
+  {
+    "name": "a password reset revokes keys",
+    "file": "internal/folkweave/store.go",
+    "before": "\tif err = revokeAPIKeys(ctx, tx, id); err != nil {\n\t\treturn err\n\t}\n\treturn tx.Commit()\n}\nfunc (s *Store) People",
+    "after": "\treturn tx.Commit()\n}\nfunc (s *Store) People",
+    "package": "./internal/folkweave",
+    "run": "^TestSuspensionAndPasswordResetsEndKeys$"
+  },
+  {
+    "name": "suspension revokes keys",
+    "file": "internal/folkweave/store.go",
+    "before": "\tif disabled {\n\t\t// Suspension ends API keys",
+    "after": "\tif false {\n\t\t// Suspension ends API keys",
+    "package": "./internal/folkweave",
+    "run": "^TestSuspensionAndPasswordResetsEndKeys$"
+  },
+  {
+    "name": "the refusal is JSON",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\t\t\ta.problems.Write(w, r, refusal.Status, refusal.Message, nil)",
+    "after": "\t\t\thttp.Error(w, refusal.Message, refusal.Status)",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIRefusalsFollowRFC6750$"
+  },
+  {
+    "name": "the API is mounted behind the scoped router",
+    "file": "internal/folkweave/web.go",
+    "before": "\tmux.Handle(\"/api/v1/\", a.api)",
+    "after": "\tmux.Handle(\"/api/v1/\", a.api)\n\tmux.HandleFunc(\"GET /api/v1/extra\", a.apiMe)",
+    "package": "./internal/folkweave",
+    "run": "^TestEveryAPIRouteDeclaresAScope$"
+  },
+  {
+    "name": "upgrades add the key table",
+    "file": "internal/folkweave/migrate.go",
+    "before": "\tif version < 11 {",
+    "after": "\tif version < 10 {",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeySchemaAndUpgrade$"
+  },
+  {
+    "name": "permissions may repeat in the form",
+    "file": "internal/folkweave/web.go",
+    "before": " && key != \"scope\"",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestAPIKeyFormRefusals$"
+  }
+]
