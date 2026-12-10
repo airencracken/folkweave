@@ -46,8 +46,9 @@ rc-update add folkweave default
 
 ## Containers and source
 
-See [Docker Compose](containers.md). Source builds need Go 1.26.11 or later
-and use only the modules pinned in `go.sum`; there is no frontend build step.
+See [Docker Compose](containers.md). Source builds need Go 1.26.12 or later
+on 1.26, or 1.27.5 or later on 1.27, and use only the modules pinned in
+`go.sum`; there is no frontend build step.
 
 ## Upgrade
 

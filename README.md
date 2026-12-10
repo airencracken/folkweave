@@ -16,7 +16,7 @@ Current release: **[0.16.0](https://github.com/airencracken/folkweave/releases/t
 
 ## Try it
 
-Build with Go 1.26.11 or later (or 1.27.4 or later on the 1.27 series), then
+Build with Go 1.26.12 or later (or 1.27.5 or later on the 1.27 series), then
 start the demo:
 
 ```sh
