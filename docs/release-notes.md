@@ -4,27 +4,31 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
-## Unreleased
+## 0.17.0
 
 Paste an Imvault album share link into a post and Folkweave shows the album's cover, title, and size as a card. The card lasts as long as the link: once the link expires or its owner revokes it, the post shows the plain link again and Folkweave deletes its copy. Folkweave fetches the card in the background, so sharing never waits for Imvault, and an edit made while a card is being fetched always wins. This needs Imvault in `FOLKWEAVE_APPS`; see [Comfyware connections](suite.md#imvault-album-cards).
 
-Share up to three short WebM or MP4 video clips in a post, up to 20 MiB each and 40 MiB together. Clips are kept as shared, without converting them, after Folkweave removes the titles, dates, locations and other metadata it can find. They load only when someone presses play, and seeking fetches only what is shown. When ffmpeg is installed, each clip gets a poster from its first frame. See [video clips](clips.md).
+Share up to three short WebM or MP4 video clips in a post, up to 20 MiB each and 40 MiB together. Clips are kept as shared, without converting them, after Folkweave removes the titles, dates, locations and other metadata it can find. They load only when someone presses play, and seeking fetches only what is shown. When ffmpeg is installed, each clip gets a poster from its first frame; the container images don't include it. See [video clips](clips.md).
 
-Create read-only API keys for your own tools under Account, in API keys. A key reads what you can read, sent as `Authorization: Bearer`, and nothing else. Keys use the shared Comfyware scope rules, show once, and stop working when you revoke them, when an owner resets your password or suspends you. See the [API](api.md).
-
-`GET /api/v1/timeline` gives dashboard widgets, such as Overlook's, a short summary of the newest posts: one line of text, counts, and one preview photo each. See the [API](api.md#timeline-summary).
+Ask the group a question with a poll: two to ten answers, single or multiple choice, and an optional closing time in your time zone. Members can change their vote until the poll closes, and the person who asked or an owner can close it early. Results show counts, percentages, and who chose what, because votes are not anonymous. Voting works without JavaScript and refreshes in place with it. See [polls](polls.md).
 
 Other apps can start a post for you: `/share?text=...&url=...` fills in the composer, and you check it and press Share. Imvault's Share to Folkweave uses it. If you aren't signed in, you sign in first and the draft is waiting afterwards. See [Comfyware connections](suite.md#share-to-folkweave).
 
-Ask the group a question with a poll: two to ten answers, single or multiple choice, and an optional closing time in your time zone. Members can change their vote until the poll closes, and the person who asked or an owner can close it early. Results show counts, percentages, and who chose what, because votes are not anonymous. Voting works without JavaScript and refreshes in place with it. See [polls](polls.md).
+Create read-only API keys for your own tools under Account, in API keys, by entering your current password. A key reads what you can read, sent as `Authorization: Bearer`, and nothing else: it can't open pages, post, reply, or vote. Keys use the shared Comfyware scope rules, show once, and stop working when you revoke them, when an owner resets your password with `set-password`, or when an owner suspends you. See the [API](api.md).
+
+`GET /api/v1/timeline` gives dashboard widgets, such as Overlook's, a short summary of the newest posts: one line of text, counts, and one preview photo each. See the [API](api.md#timeline-summary).
 
 Search's From and Through dates now work. They compared post times in the wrong unit, so Through hid every post and From kept every post.
 
 The timeline, Saved, Catch up, On this day, and people's pages load a page of posts with a fixed number of database queries instead of two more per post, and On this day reads only the matching days instead of every post. With 10,000 posts and 30,000 replies, On this day went from about 30 ms to under 2 ms. Run `make test-scale` to measure a large group yourself.
 
-Back up your data directory before upgrading. Schema 7 stores album cards. Schema 8 adds indexes for photo lists and post dates. Schema 9 stores polls and votes. Schema 10 stores video clips. Schema 11 stores API keys.
+Checks for changes to Folkweave run as parallel jobs, with the mutation tests split in two, and every action they use is pinned to a commit. `make check` now confirms every mutation test still points at real code before the slower runs.
 
-This release uses Comfylib 0.14.0.
+Back up your data directory before upgrading. Startup upgrades the database through five schemas: Schema 7 stores album cards. Schema 8 adds indexes for photo lists and post dates. Schema 9 stores polls and votes. Schema 10 stores video clips. Schema 11 stores API keys.
+
+A post with clips can be up to 91 MiB. If a reverse proxy sits in front of Folkweave, raise its request body limit to match: `client_max_body_size 91m;` for nginx or `LimitRequestBody 95420416` for Apache, as in the examples in `deploy/`. To show Imvault album cards, add Imvault to `FOLKWEAVE_APPS`. No other settings change.
+
+This release uses Comfylib 0.15.1 and is built with Go 1.26.12, which fixes standard library vulnerabilities in 1.26.11. It updates go-jose to 4.1.6 and golang.org/x/crypto to 0.60.0 for reported vulnerabilities, including ones reachable through ComfySSO sign-in. To build from source, use Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27.
 
 ## 0.16.0
 
