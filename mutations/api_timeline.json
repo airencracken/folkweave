@@ -1,0 +1,122 @@
+[
+  {
+    "name": "excerpts are capped",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\tif utf8.RuneCountInString(text) <= limit {",
+    "after": "\tif utf8.RuneCountInString(text) <= 2*limit {",
+    "package": "./internal/folkweave",
+    "run": "^TestExcerptProperty$"
+  },
+  {
+    "name": "excerpts leave room for the ellipsis",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\trunes := []rune(text)[:limit-1]",
+    "after": "\trunes := []rune(text)[:limit]",
+    "package": "./internal/folkweave",
+    "run": "^TestExcerptProperty$"
+  },
+  {
+    "name": "excerpts cut at a word",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\tif space := strings.LastIndexByte(cut, ' '); space > len(cut)*3/4 {",
+    "after": "\tif space := strings.LastIndexByte(cut, ' '); space > len(cut) {",
+    "package": "./internal/folkweave",
+    "run": "^TestExcerptProperty$"
+  },
+  {
+    "name": "excerpts are one line",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\ttext = strings.Join(strings.Fields(text), \" \")\n\tif utf8",
+    "after": "\tif utf8",
+    "package": "./internal/folkweave",
+    "run": "^TestExcerptProperty$"
+  },
+  {
+    "name": "the limit has a ceiling",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "n < 1 || n > timelineMax",
+    "after": "n < 1",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineRefusesOddQueries$"
+  },
+  {
+    "name": "the limit is a plain number",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": " || strconv.Itoa(n) != values[0]",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineRefusesOddQueries$"
+  },
+  {
+    "name": "the limit is given once",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "if len(values) != 1 || err != nil",
+    "after": "if err != nil",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineRefusesOddQueries$"
+  },
+  {
+    "name": "only the limit is accepted",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\t\tif key != \"limit\" {",
+    "after": "\t\tif key == \"\\x00\" {",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineRefusesOddQueries$"
+  },
+  {
+    "name": "the limit is applied",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "page.Posts[:min(limit, len(page.Posts))]",
+    "after": "page.Posts[:min(limit+100, len(page.Posts))]",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineSummaryContract$"
+  },
+  {
+    "name": "reposts show the original",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\t\t\t\titem.Text = excerpt(original.Body, timelineExcerpt)",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineSummaryContract$"
+  },
+  {
+    "name": "reposts are marked",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\t\t\titem.Kind = \"repost\"",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineSummaryContract$"
+  },
+  {
+    "name": "the first photo is offered",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "\t\tif len(photos) > 0 {",
+    "after": "\t\tif false {",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineSummaryContract$"
+  },
+  {
+    "name": "the thumbnail is a preview size",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "first.URL() + \"?width=320\"",
+    "after": "first.URL() + \"?width=300\"",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineSummaryContract$"
+  },
+  {
+    "name": "links are absolute",
+    "file": "internal/folkweave/api_timeline.go",
+    "before": "URL: base + post.URL()",
+    "after": "URL: post.URL()",
+    "package": "./internal/folkweave",
+    "run": "^TestTimelineSummaryContract$"
+  },
+  {
+    "name": "the timeline needs read",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\tapi.HandleFunc(\"GET /api/v1/timeline\", \"read\", a.apiTimeline)",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestEveryAPIRouteDeclaresAScope$"
+  }
+]

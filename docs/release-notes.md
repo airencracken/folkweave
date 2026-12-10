@@ -12,6 +12,8 @@ Share up to three short WebM or MP4 video clips in a post, up to 20 MiB each and
 
 Create read-only API keys for your own tools under Account, in API keys. A key reads what you can read, sent as `Authorization: Bearer`, and nothing else. Keys use the shared Comfyware scope rules, show once, and stop working when you revoke them, when an owner resets your password or suspends you. See the [API](api.md).
 
+`GET /api/v1/timeline` gives dashboard widgets, such as Overlook's, a short summary of the newest posts: one line of text, counts, and one preview photo each. See the [API](api.md#timeline-summary).
+
 Other apps can start a post for you: `/share?text=...&url=...` fills in the composer, and you check it and press Share. Imvault's Share to Folkweave uses it. If you aren't signed in, you sign in first and the draft is waiting afterwards. See [Comfyware connections](suite.md#share-to-folkweave).
 
 Ask the group a question with a poll: two to ten answers, single or multiple choice, and an optional closing time in your time zone. Members can change their vote until the poll closes, and the person who asked or an owner can close it early. Results show counts, percentages, and who chose what, because votes are not anonymous. Voting works without JavaScript and refreshes in place with it. See [polls](polls.md).

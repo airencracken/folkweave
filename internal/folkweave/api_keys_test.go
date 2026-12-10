@@ -286,7 +286,7 @@ func TestEveryAPIRouteDeclaresAScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	routes := app.api.Routes()
-	want := map[string]string{"GET /api/v1/me": "read", "GET /api/v1/posts": "read", "GET /api/v1/posts/{id}": "read"}
+	want := map[string]string{"GET /api/v1/me": "read", "GET /api/v1/posts": "read", "GET /api/v1/posts/{id}": "read", "GET /api/v1/timeline": "read"}
 	for _, route := range routes {
 		if want[route.Pattern()] != route.Scope {
 			t.Errorf("route %s needs %q", route.Pattern(), route.Scope)

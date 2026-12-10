@@ -53,6 +53,8 @@ answers 404, as it does when signed out.
 | GET | `/api/v1/posts` | Up to 20 newest posts |
 | GET | `/api/v1/posts?before=CURSOR` | The next page |
 | GET | `/api/v1/posts/ID` | A post and up to 500 replies, oldest first |
+| GET | `/api/v1/timeline` | A short summary of the 5 newest posts, for widgets |
+| GET | `/api/v1/timeline?limit=N` | The same, for 1 to 20 posts |
 | GET | `/photos/ID` | A photo as JPEG |
 | GET | `/account/export` | Your ZIP archive |
 
@@ -79,6 +81,44 @@ A post with a poll has a `poll` object with `question`, `multiple`, `closed`,
 `voters` (how many people voted), an optional `closes_at`, and `choices`. Each
 choice has `position`, `label`, `votes`, `percent`, `selected` (your own vote),
 and `voters`, the names of the members who chose it. Votes are not anonymous.
+
+## Timeline summary
+
+`GET /api/v1/timeline` is for dashboard widgets such as Overlook's. It holds
+nothing that `/api/v1/posts` doesn't, in a smaller shape:
+
+```json
+{
+  "group": {"title": "The Test Folks", "url": "https://people.example.org/"},
+  "posts": [
+    {
+      "id": 42,
+      "url": "https://people.example.org/posts/42",
+      "kind": "post",
+      "author": {"id": 3, "name": "Alice", "username": "alice"},
+      "created_at": "2026-12-09T18:00:00Z",
+      "edited": false,
+      "text": "Summer at the lake https://photos.example.org/s/shr_...",
+      "photos": 2, "clips": 0, "replies": 4, "poll": false,
+      "event": {"title": "Picnic", "starts_at": "2026-12-12T12:00:00Z"},
+      "photo": {"alt": "The jetty", "width": 1920, "height": 1280,
+                "path": "/photos/ID", "thumbnail": "/photos/ID?width=320"}
+    }
+  ],
+  "generated_at": "2026-12-09T18:05:00Z"
+}
+```
+
+- `text` is one line of at most 280 characters, cut at a word where it can be,
+  ending in an ellipsis when anything was left out. It is plain text: escape
+  it before showing it in a page.
+- `kind` is `post` or `repost`. A repost's `text`, counts and `photo` come
+  from the original, and `repost_of` names its author. A removed original
+  leaves an empty `text`.
+- `event` and `photo` appear only when the post has them. `photo` is the first
+  photo; fetch `path` or the 320-pixel `thumbnail` with the same key.
+- `posts` is always an array, empty for a new group. `limit` must be a plain
+  number from 1 to 20, given once; any other parameter answers 400.
 
 `saved` shows only your own saved state. Responses never include password
 hashes, session or invitation secrets, or photo bytes. An export holds only
