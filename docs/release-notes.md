@@ -28,7 +28,7 @@ Back up your data directory before upgrading. Startup upgrades the database thro
 
 A post with clips can be up to 91 MiB. If a reverse proxy sits in front of Folkweave, raise its request body limit to match: `client_max_body_size 91m;` for nginx or `LimitRequestBody 95420416` for Apache, as in the examples in `deploy/`. To show Imvault album cards, add Imvault to `FOLKWEAVE_APPS`. No other settings change.
 
-This release uses Comfylib 0.15.1 and is built with Go 1.26.12, which fixes standard library vulnerabilities in 1.26.11. It updates go-jose to 4.1.6 and golang.org/x/crypto to 0.60.0 for reported vulnerabilities, including ones reachable through ComfySSO sign-in. To build from source, use Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27.
+This release uses Comfylib 0.15.1 and is built with Go 1.27.5, which fixes the standard library vulnerabilities GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. It updates go-jose to 4.1.6 and golang.org/x/crypto to 0.60.0 for reported vulnerabilities, including ones reachable through ComfySSO sign-in. To build from source, use Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27.
 
 ## 0.16.0
 
