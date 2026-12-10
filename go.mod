@@ -6,7 +6,7 @@ require (
 	github.com/airencracken/comfylib v0.15.0
 	github.com/airencracken/comfylib/oidc v0.1.0
 	github.com/gofrs/flock v0.13.1
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.46.0
 	modernc.org/sqlite v1.59.0
 )
@@ -14,7 +14,7 @@ require (
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
-	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
