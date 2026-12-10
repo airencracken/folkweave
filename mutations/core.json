@@ -178,8 +178,8 @@
   {
     "name": "photos require an authenticated member",
     "file": "internal/folkweave/web.go",
-    "before": "mux.HandleFunc(\"GET /photos/{id}\", a.private(a.photo))",
-    "after": "mux.HandleFunc(\"GET /photos/{id}\", a.photo)",
+    "before": "mux.HandleFunc(\"GET /photos/{id}\", a.private(a.keyed(\"read\", a.photo)))",
+    "after": "mux.HandleFunc(\"GET /photos/{id}\", a.keyed(\"read\", a.photo))",
     "package": "./internal/folkweave",
     "run": "^TestRoutesPrivacyAndSecurityHeaders$"
   },

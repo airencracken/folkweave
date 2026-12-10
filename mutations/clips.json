@@ -154,8 +154,8 @@
   {
     "name": "clips are private",
     "file": "internal/folkweave/web.go",
-    "before": "\tmux.HandleFunc(\"GET /clips/{id}\", a.private(a.clip))",
-    "after": "\tmux.HandleFunc(\"GET /clips/{id}\", a.clip)",
+    "before": "\tmux.HandleFunc(\"GET /clips/{id}\", a.private(a.keyed(\"read\", a.clip)))",
+    "after": "\tmux.HandleFunc(\"GET /clips/{id}\", a.keyed(\"read\", a.clip))",
     "package": "./internal/folkweave",
     "run": "^TestClipsThroughTheRouter$"
   },

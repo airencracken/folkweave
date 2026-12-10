@@ -98,8 +98,8 @@
   {
     "name": "poll answers are the only repeatable field besides photo descriptions",
     "file": "internal/folkweave/web.go",
-    "before": "key != \"clip_alt\" && key != \"choice\" && len(values) != 1 {",
-    "after": "key != \"clip_alt\" && key != \"choice\" && !strings.HasPrefix(key, \"poll_\") && len(values) != 1 {",
+    "before": "key != \"clip_alt\" && key != \"choice\" && key != \"scope\" && len(values) != 1 {",
+    "after": "key != \"clip_alt\" && key != \"choice\" && key != \"scope\" && !strings.HasPrefix(key, \"poll_\") && len(values) != 1 {",
     "package": "./internal/folkweave",
     "run": "^TestPollComposerKeepsTheDraftAndTheClosingTime$"
   },
