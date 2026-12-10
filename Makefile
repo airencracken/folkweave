@@ -1,4 +1,4 @@
-.PHONY: build image test test-js test-browser test-race test-mutations test-container test-scale check demo
+.PHONY: build image test test-js test-browser test-race test-mutation-anchors test-mutations test-container test-scale check demo
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$$(cat VERSION)" -o dist/folkweave ./cmd/folkweave
@@ -27,10 +27,15 @@ test-scale:
 test-race:
 	go test -race ./...
 
+# Checks every mutation entry still fits the tree in about a second, without
+# running tests. CI shards mutations/*.json, so this checks the same glob.
+test-mutation-anchors:
+	python3 scripts/comfy.py mutate --check mutations/*.json
+
 test-mutations:
 	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json mutations/polls.json mutations/clips.json mutations/share.json mutations/api_keys.json mutations/api_timeline.json
 
-check: test-suite-assets test-config test-cli
+check: test-mutation-anchors test-suite-assets test-config test-cli
 	python3 scripts/comfy.py test-containers
 	python3 scripts/release/test_config.py
 	python3 scripts/test_project.py

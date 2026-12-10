@@ -47,8 +47,18 @@ class MutationShardTest(unittest.TestCase):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         listed = re.search(r"^test-mutations:\n\t(.*)$", makefile, re.M)
         self.assertIsNotNone(listed)
-        for table in re.findall(r"mutations/[\w-]+\.json", listed[1]):
+        tables = re.findall(r"mutations/[\w-]+\.json", listed[1])
+        for table in tables:
             self.assertTrue((ROOT / table).is_file(), table)
+        # And make test-mutations runs every table CI shards, so neither
+        # forgets one the other runs.
+        self.assertEqual(sorted(tables), sorted(f"mutations/{path.name}" for path in (ROOT / "mutations").glob("*.json")))
+        self.assertEqual(len(tables), len(set(tables)), "a table is listed twice")
+
+    def test_check_covers_every_mutation_anchor(self):
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertRegex(makefile, r"(?m)^check: test-mutation-anchors ")
+        self.assertIn("test-mutation-anchors:\n\tpython3 scripts/comfy.py mutate --check mutations/*.json\n", makefile)
 
 
 if __name__ == "__main__":
