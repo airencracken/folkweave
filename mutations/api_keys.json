@@ -142,5 +142,45 @@
     "after": "",
     "package": "./internal/folkweave",
     "run": "^TestAPIKeyFormRefusals$"
+  },
+  {
+    "name": "making a key checks the current password",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain)) != nil {",
+    "after": "bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain)) != nil && plain == \"\" {",
+    "package": "./internal/folkweave",
+    "run": "^TestCreatingAKeyAsksForTheCurrentPassword$"
+  },
+  {
+    "name": "the password checked is the member's own",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "a.store.Credentials(r.Context(), state(r).User.Username)",
+    "after": "a.store.Credentials(r.Context(), \"owner\")",
+    "package": "./internal/folkweave",
+    "run": "^TestCreatingAKeyAsksForTheCurrentPassword$"
+  },
+  {
+    "name": "wrong key passwords spend an attempt",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\t\ta.keyPasswords.allow(attemptKey)\n",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestKeyPasswordGuessesAreLimitedPerMember$"
+  },
+  {
+    "name": "key password attempts are checked before the password",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\tif a.keyPasswords.limited(attemptKey) {",
+    "after": "\tif false {",
+    "package": "./internal/folkweave",
+    "run": "^TestKeyPasswordGuessesAreLimitedPerMember$"
+  },
+  {
+    "name": "key password attempts are counted per member",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\"api-key-password:\" + strconv.FormatInt(state(r).User.ID, 10)",
+    "after": "\"api-key-password\"",
+    "package": "./internal/folkweave",
+    "run": "^TestKeyPasswordGuessesAreLimitedPerMember$"
   }
 ]

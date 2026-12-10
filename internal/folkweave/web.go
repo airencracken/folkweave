@@ -44,16 +44,18 @@ type Config struct {
 	TrustedProxies string
 }
 type App struct {
-	factor           *twofactor.HTTP
-	readOnly         bool
-	store            *Store
-	config           Config
-	base             *url.URL
-	handler          http.Handler
-	templates        *displaytime.Templates
-	dummyHash        []byte
-	resolver         clientip.Resolver
-	limiter          rateLimiter
+	factor    *twofactor.HTTP
+	readOnly  bool
+	store     *Store
+	config    Config
+	base      *url.URL
+	handler   http.Handler
+	templates *displaytime.Templates
+	dummyHash []byte
+	resolver  clientip.Resolver
+	limiter   rateLimiter
+	// keyPasswords counts wrong current passwords when making API keys.
+	keyPasswords     rateLimiter
 	uploads, exports chan struct{}
 	monitor          *analytics.Monitor
 	problems         problem.Writer
@@ -567,12 +569,22 @@ type rateLimiter struct {
 	shared *ratelimit.Window
 }
 
-func (l *rateLimiter) allow(key string) bool {
+func (l *rateLimiter) window() *ratelimit.Window {
 	l.once.Do(func() {
 		l.shared = ratelimit.NewWindow(ratelimit.WindowConfig{Attempts: 20, Interval: 15 * time.Minute, Capacity: 4096, RejectNew: true})
 	})
-	ok, _ := l.shared.Allow(key)
+	return l.shared
+}
+
+func (l *rateLimiter) allow(key string) bool {
+	ok, _ := l.window().Allow(key)
 	return ok
+}
+
+// limited reports whether key has used its attempts, without spending one.
+func (l *rateLimiter) limited(key string) bool {
+	limited, _ := l.window().Peek(key)
+	return limited
 }
 func (a *App) authAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if state(r).User != nil {

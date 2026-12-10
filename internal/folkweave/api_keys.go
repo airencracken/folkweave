@@ -11,8 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/airencracken/comfylib/analytics"
 	"github.com/airencracken/comfylib/apiscope"
+	passwords "github.com/airencracken/comfylib/password"
 	"github.com/airencracken/comfylib/token"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // API keys let a member's own tools, such as an Overlook widget, read what
@@ -230,6 +233,27 @@ func (a *App) apiKeys(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	name := r.PostForm.Get("name")
+	// A key reads the group as its member until it is revoked, so making
+	// one asks for the current password, as two-factor changes do. Wrong
+	// passwords are limited per member, so a borrowed session can't guess.
+	attemptKey := "api-key-password:" + strconv.FormatInt(state(r).User.ID, 10)
+	if a.keyPasswords.limited(attemptKey) {
+		a.countSecurity(r, analytics.RecordRateLimited)
+		w.Header().Set("Retry-After", "900")
+		a.problems.Write(w, r, http.StatusTooManyRequests, "Too many attempts. Try again in 15 minutes.", nil)
+		return
+	}
+	_, hash, err := a.store.Credentials(r.Context(), state(r).User.Username)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	plain := r.PostForm.Get("password")
+	if !passwords.Fits(plain) || bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain)) != nil {
+		a.keyPasswords.allow(attemptKey)
+		a.apiKeysPage(w, r, http.StatusUnprocessableEntity, Page{Name: name, Error: "Enter your current password to create a key."})
+		return
+	}
 	grant, err := Scopes.Grant(r.PostForm["scope"]...)
 	if err != nil {
 		a.apiKeysPage(w, r, http.StatusUnprocessableEntity, Page{Name: name, Error: "Choose at least one permission."})

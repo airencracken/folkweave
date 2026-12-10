@@ -92,7 +92,8 @@ before you invite anyone.
 - Choose System, Light, or Dark, and a color palette, from the **Account** menu.
 - Download their own posts, photos, clips, and replies from **Account**.
 - Create read-only API keys for their own tools, such as a dashboard widget,
-  under **Account**, in **API keys**. See the [API](docs/api.md).
+  under **Account**, in **API keys**, by entering their current password. See
+  the [API](docs/api.md).
 
 The timeline is newest first and has an end. Posting, replying, and every
 other form work without JavaScript.

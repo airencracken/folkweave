@@ -643,6 +643,11 @@ test('create, use and revoke a read-only API key', async () => {
       await act(page.getByRole('link', { name: 'Manage API keys', exact: true }), 'click');
       await act(page.getByLabel('Name', { exact: true }), 'fill', `Kitchen dashboard ${width}`);
       assert.equal(await page.getByRole('checkbox').isChecked(), true);
+      await act(page.getByLabel('Current password', { exact: true }), 'fill', 'not-the-demo-password');
+      await act(page.getByRole('button', { name: 'Create key', exact: true }), 'click');
+      await page.getByText('Enter your current password to create a key.', { exact: true }).waitFor();
+      assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), `Kitchen dashboard ${width}`);
+      await act(page.getByLabel('Current password', { exact: true }), 'fill', 'folkweave-demo-only');
       await act(page.getByRole('button', { name: 'Create key', exact: true }), 'click');
       const key = await page.getByLabel('New API key', { exact: true }).inputValue();
       assert.match(key, /^fwk_[0-9a-z]{12}_[0-9a-z]{32}$/);

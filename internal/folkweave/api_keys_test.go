@@ -24,12 +24,15 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// testPassword is every fixture member's password.
+const testPassword = "a-long-test-password"
+
 var newKeyPattern = regexp.MustCompile(`value="(fwk_[0-9a-z]{12}_[0-9a-z]{32})"`)
 
 // createKey makes a key through the account page and returns it.
 func createKey(t *testing.T, c *testClient, name string) string {
 	t.Helper()
-	w := c.form(t, "/account/api-keys", url.Values{"name": {name}, "scope": {"read"}}, false)
+	w := c.form(t, "/account/api-keys", url.Values{"name": {name}, "scope": {"read"}, "password": {testPassword}}, false)
 	match := newKeyPattern.FindStringSubmatch(w.Body.String())
 	if w.Code != http.StatusCreated || len(match) != 2 {
 		t.Fatalf("create key: %d %s", w.Code, w.Body)
@@ -194,17 +197,18 @@ func TestAPIKeyFormRefusals(t *testing.T) {
 		"a look-alike scope": {"name": {"Widget"}, "scope": {"Read"}},
 		"an empty scope":     {"name": {"Widget"}, "scope": {""}},
 	} {
+		values.Set("password", testPassword)
 		if w := c.form(t, "/account/api-keys", values, false); w.Code != http.StatusUnprocessableEntity || newKeyPattern.MatchString(w.Body.String()) {
 			t.Error(name, w.Code)
 		}
 	}
-	if code := c.form(t, "/account/api-keys", url.Values{"name": {"Twice"}, "scope": {"read", "read"}}, false).Code; code != http.StatusCreated {
+	if code := c.form(t, "/account/api-keys", url.Values{"name": {"Twice"}, "scope": {"read", "read"}, "password": {testPassword}}, false).Code; code != http.StatusCreated {
 		t.Fatal("repeated permissions collapse", code)
 	}
 	for i := range maxAPIKeys - 1 {
 		createKey(t, c, fmt.Sprintf("Key %d", i))
 	}
-	w := c.form(t, "/account/api-keys", url.Values{"name": {"Eleventh"}, "scope": {"read"}}, false)
+	w := c.form(t, "/account/api-keys", url.Values{"name": {"Eleventh"}, "scope": {"read"}, "password": {testPassword}}, false)
 	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "You have 10 keys already.") {
 		t.Fatal("eleventh key", w.Code)
 	}
@@ -216,6 +220,97 @@ func TestAPIKeyFormRefusals(t *testing.T) {
 	if w := signedOut.request("GET", "/account/api-keys", nil, nil); w.Code != http.StatusSeeOther {
 		t.Fatal("signed out", w.Code)
 	}
+}
+
+func TestCreatingAKeyAsksForTheCurrentPassword(t *testing.T) {
+	s, app, c := webFixture(t)
+	alice := testMember(t, s, "alice")
+	hash, _ := bcrypt.GenerateFromPassword([]byte("alice-own-long-password"), bcrypt.MinCost)
+	if _, err := s.db.Exec("UPDATE users SET password_hash=? WHERE id=?", string(hash), alice); err != nil {
+		t.Fatal(err)
+	}
+	c.signIn(t, "owner")
+	page := c.request("GET", "/account/api-keys", nil, nil).Body.String()
+	if !strings.Contains(page, `<label for="key-password">Current password</label><input id="key-password" name="password" type="password" autocomplete="current-password" required`) {
+		t.Fatal("the form does not ask for the current password")
+	}
+	for name, password := range map[string][]string{
+		"no password":             nil,
+		"an empty password":       {""},
+		"a wrong password":        {"not-the-password-at-all"},
+		"another member's":        {"alice-own-long-password"},
+		"a case change":           {strings.ToUpper(testPassword)},
+		"a prefix":                {testPassword[:12]},
+		"a password plus a tail":  {testPassword + "x"},
+		"over bcrypt's 72 bytes":  {testPassword + strings.Repeat("x", 72)},
+		"a NUL inside":            {testPassword + "\x00"},
+		"twice, the second right": {"wrong-long-password", testPassword},
+	} {
+		w := c.form(t, "/account/api-keys", url.Values{"name": {"Widget"}, "scope": {"read"}, "password": password}, false)
+		if name == "twice, the second right" {
+			// A repeated field is a malformed form, refused before the handler.
+			if w.Code != http.StatusBadRequest {
+				t.Error(name, w.Code)
+			}
+		} else if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "Enter your current password to create a key.") || newKeyPattern.MatchString(w.Body.String()) {
+			t.Error(name, w.Code)
+		}
+		if strings.Contains(w.Body.String(), testPassword) {
+			t.Error(name, "the password was echoed")
+		}
+	}
+	if n := countRows(t, s, "SELECT count(*) FROM api_keys"); n != 0 {
+		t.Fatal("a key was made without the password", n)
+	}
+	// The name survives a refusal so the member only retypes the password.
+	w := c.form(t, "/account/api-keys", url.Values{"name": {"Hall tablet"}, "scope": {"read"}, "password": {"wrong-long-password"}}, false)
+	if !strings.Contains(w.Body.String(), `value="Hall tablet"`) {
+		t.Fatal("the name was lost")
+	}
+	// Alice's own password makes her key, and the owner's does not.
+	aliceClient := &testClient{app: app, cookies: map[string]*http.Cookie{}}
+	csrf := aliceClient.csrf(t)
+	if w := aliceClient.request("POST", "/login", url.Values{"username": {"alice"}, "password": {"alice-own-long-password"}, "csrf": {csrf}}, nil); w.Code != http.StatusSeeOther {
+		t.Fatal("alice sign-in", w.Code)
+	}
+	if w := aliceClient.form(t, "/account/api-keys", url.Values{"name": {"Phone"}, "scope": {"read"}, "password": {testPassword}}, false); w.Code != http.StatusUnprocessableEntity {
+		t.Fatal("alice made a key with the owner's password", w.Code)
+	}
+	if w := aliceClient.form(t, "/account/api-keys", url.Values{"name": {"Phone"}, "scope": {"read"}, "password": {"alice-own-long-password"}}, false); w.Code != http.StatusCreated {
+		t.Fatal("alice's key", w.Code)
+	}
+	if n := countRows(t, s, "SELECT count(*) FROM api_keys WHERE user_id=?", alice); n != 1 {
+		t.Fatal("alice's keys", n)
+	}
+}
+
+func TestKeyPasswordGuessesAreLimitedPerMember(t *testing.T) {
+	s, app, c := webFixture(t)
+	testMember(t, s, "alice")
+	c.signIn(t, "owner")
+	// Right passwords never spend an attempt.
+	for i := range 3 {
+		createKey(t, c, fmt.Sprintf("Key %d", i))
+	}
+	// 20 wrong guesses; one more refusal of a correct password is 429.
+	tried := 0
+	for range 20 {
+		if w := c.form(t, "/account/api-keys", url.Values{"name": {"Guess"}, "scope": {"read"}, "password": {"guessed-long-password"}}, false); w.Code != http.StatusUnprocessableEntity {
+			t.Fatal("guess", tried, w.Code)
+		}
+		tried++
+	}
+	w := c.form(t, "/account/api-keys", url.Values{"name": {"Real"}, "scope": {"read"}, "password": {testPassword}}, false)
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "900" || newKeyPattern.MatchString(w.Body.String()) {
+		t.Fatal("the limit did not hold", w.Code, w.Header())
+	}
+	if n := countRows(t, s, "SELECT count(*) FROM api_keys"); n != 3 {
+		t.Fatal("keys", n)
+	}
+	// Another member is not locked out by the owner's guesses.
+	aliceClient := &testClient{app: app, cookies: map[string]*http.Cookie{}}
+	aliceClient.signIn(t, "alice")
+	createKey(t, aliceClient, "Phone")
 }
 
 func TestAPIRefusalsFollowRFC6750(t *testing.T) {

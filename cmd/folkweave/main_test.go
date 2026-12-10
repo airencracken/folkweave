@@ -253,3 +253,55 @@ func TestLegacyAliasesStillWork(t *testing.T) {
 		t.Fatal("alias order", err)
 	}
 }
+
+// set-password is how an owner resets a member's password, and Folkweave's
+// only one, so it must take every API key with the sessions.
+func TestSetPasswordRevokesAPIKeys(t *testing.T) {
+	ctx := context.Background()
+	data := filepath.Join(t.TempDir(), "data")
+	t.Setenv("FOLKWEAVE_DATA_DIR", data)
+	if err := run(ctx, []string{"create-owner", "--username", "airen", "--password-stdin"}, strings.NewReader("an-owner-test-password\n"), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	store, err := folkweave.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _, err := store.Credentials(ctx, "airen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := store.CreateAPIKey(ctx, u.ID, "Widget", folkweave.Scopes.All(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = store.KeyUser(ctx, key, time.Now()); err != nil {
+		t.Fatal("the new key does not work", err)
+	}
+	if err = store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err = run(ctx, []string{"set-password", "--username", "airen", "--password-stdin"}, strings.NewReader("a-replacement-password\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "earlier sessions and API keys have been revoked") || strings.Contains(out.String(), "a-replacement-password") {
+		t.Fatal("unexpected output", out.String())
+	}
+	store, err = folkweave.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	if _, _, err = store.KeyUser(ctx, key, time.Now()); err == nil {
+		t.Fatal("a key survived set-password")
+	}
+	if keys, err := store.APIKeys(ctx, u.ID); err != nil || len(keys) != 0 {
+		t.Fatal("keys left after set-password", keys, err)
+	}
+	// A failed reset, for an unknown member, changes nothing and says so.
+	if err = run(ctx, []string{"set-password", "--username", "nobody", "--password-stdin"}, strings.NewReader("a-replacement-password\n"), io.Discard); err == nil {
+		t.Fatal("set-password accepted an unknown member")
+	}
+}

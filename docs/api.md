@@ -7,8 +7,9 @@ or from your own tools with an API key. Errors are JSON with `status` and
 ## API keys
 
 Create a key under **Account**, in **API keys**. Name it after the device or
-app that uses it. The key is shown once; Folkweave keeps only a digest. Send
-it as:
+app that uses it, and enter your current password, as two-factor changes ask.
+After 20 wrong passwords in 15 minutes, creating keys pauses for that member.
+The key is shown once; Folkweave keeps only a digest. Send it as:
 
 ```
 Authorization: Bearer fwk_<12 characters>_<32 characters>
