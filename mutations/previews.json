@@ -5,6 +5,6 @@
     "before": "photo_id TEXT NOT NULL REFERENCES photos(id) ON DELETE CASCADE",
     "after": "photo_id TEXT NOT NULL REFERENCES photos(id) ON DELETE SET NULL",
     "package": "./internal/folkweave",
-    "run": "TestPhotoPreviewDimensionsPrivacyAndDeletion"
+    "run": "^TestPhotoPreviewDimensionsPrivacyAndDeletion$"
   }
 ]
