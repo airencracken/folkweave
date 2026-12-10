@@ -8,28 +8,64 @@ permissions:
 defaults:
   run:
     shell: bash --noprofile --norc {0}
+# The checks, race tests and mutation shards run at the same time. The
+# shards together run every table in mutations/, which holds every table
+# make test-mutations runs, with the same --jobs.
 jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version: '1.26.11'
           cache: true
           check-latest: true
       - name: Check reachable dependency vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./... || exit 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: scripts/browser/package-lock.json
-      - run: make check test-race test-mutations
+      - run: make check
       - run: make test-container
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
           name: browser-screenshots
           path: dist/screenshots
+
+  race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version: '1.26.11'
+          cache: true
+          check-latest: true
+      - run: make test-race
+
+  mutations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+        shards: [2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version: '1.26.11'
+          cache: true
+          check-latest: true
+      - name: Mutations, shard ${{ matrix.shard }} of ${{ matrix.shards }}
+        run: |
+          list=$(sh scripts/mutation-shard.sh "${{ matrix.shard }}/${{ matrix.shards }}" mutations/*.json) || exit 1
+          mapfile -t tables <<< "$list" || exit 1
+          python3 scripts/comfy.py mutate --jobs 2 "${tables[@]}" || exit 1

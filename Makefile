@@ -34,6 +34,7 @@ check: test-suite-assets test-config test-cli
 	python3 scripts/comfy.py test-containers
 	python3 scripts/release/test_config.py
 	python3 scripts/test_project.py
+	python3 scripts/test_mutation_shard.py
 	go run ./tools/check-format
 	go vet ./...
 	$(MAKE) test test-js
