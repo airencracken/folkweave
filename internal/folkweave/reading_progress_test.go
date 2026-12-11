@@ -354,6 +354,11 @@ func TestReadingProgressRoutesAndAdversarialForms(t *testing.T) {
 func TestReadingProgressMigrationRollsBackAndKeepsData(t *testing.T) {
 	s := testStore(t)
 	post := readingPost(t, s, 1, "Before the migration")
+	for _, statement := range undoSchema12 {
+		if _, err := s.db.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := s.db.Exec(`
 DROP TABLE reader_progress;
 DROP TABLE discussion_follows;

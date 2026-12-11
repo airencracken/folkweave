@@ -11,6 +11,7 @@ import (
 	"github.com/airencracken/comfylib/analytics"
 	"github.com/airencracken/comfylib/apiscope"
 	"github.com/airencracken/comfylib/displaytime"
+	"github.com/airencracken/comfylib/join"
 	"github.com/airencracken/comfylib/problem"
 	"github.com/airencracken/comfylib/ratelimit"
 	"github.com/airencracken/comfylib/suite"
@@ -69,6 +70,12 @@ type App struct {
 	api *apiscope.Router
 	// posters makes a clip's poster from its first frame; nil without ffmpeg.
 	posters posterMaker
+	// requests and joinPages take requests to join; nil in the read-only
+	// demo.
+	requests  *join.Requests
+	joinPages *join.Pages
+	// clock, when set, replaces time.Now for requests to join.
+	clock func() time.Time
 }
 type requestState struct {
 	User *User
@@ -129,6 +136,14 @@ type Page struct {
 	Backup                                                                    autobackup.Status
 	SitePalette                                                               ui.Palette
 	PaletteAttrs                                                              template.HTMLAttr
+	// JoinContent is a request page's content, JoinBadge the count of
+	// waiting requests beside an owner's Admin link, JoinQueue the owners'
+	// queue on People, JoinRecords how members who asked to join came in,
+	// and JoinLimits the owner's limits form.
+	JoinContent, JoinBadge, JoinQueue, JoinLimits template.HTML
+	JoinRecords                                   map[int64]template.HTML
+	// AskToJoin is set when the request form is open.
+	AskToJoin bool
 }
 
 // Palettes lists the shared palettes for the owner's site colors setting.
@@ -208,6 +223,11 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 		return a, nil
 	}
 	a.api = a.newAPIRouter()
+	if err = a.setupJoin(); err != nil {
+		return nil, err
+	}
+	mux.Handle(askPrefix, a.joinPages)
+	mux.Handle(askPrefix+"/", a.joinPages)
 	mux.HandleFunc("GET /login", a.loginForm)
 	mux.HandleFunc("POST /login", a.login)
 	mux.HandleFunc("GET /join", a.joinForm)
@@ -248,6 +268,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("GET /people", a.private(a.people))
 	mux.HandleFunc("GET /people/{id}", a.private(a.person))
 	mux.HandleFunc("POST /people/{id}/status", a.owner(a.memberStatus))
+	mux.HandleFunc("POST /people/requests", a.owner(a.decideRequest))
 	mux.HandleFunc("GET /account", a.private(a.account))
 	mux.HandleFunc("POST /account", a.private(a.profile))
 	mux.HandleFunc("POST /account/timezone", a.private(a.saveTimezone))
@@ -258,6 +279,8 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	mux.HandleFunc("GET /admin/metrics", a.owner(a.metrics))
 	mux.HandleFunc("GET /settings", a.owner(a.settings))
 	mux.HandleFunc("POST /settings", a.owner(a.configure))
+	mux.HandleFunc("POST /settings/join", a.owner(a.configureJoin))
+	mux.HandleFunc("POST /settings/join/limits", a.owner(a.configureJoinLimits))
 	mux.HandleFunc("GET /account/api-keys", a.private(a.apiKeys))
 	mux.HandleFunc("POST /account/api-keys", a.private(a.createAPIKey))
 	mux.HandleFunc("POST /account/api-keys/{id}/revoke", a.private(a.revokeAPIKey))
@@ -376,6 +399,10 @@ func (a *App) middleware(next http.Handler) http.Handler {
 		r = r.WithContext(ctx)
 		if r.Method == "POST" {
 			limit := int64(256 << 10)
+			if askPath(r.URL.Path) {
+				// The request pages take at most join's own 16 KiB.
+				limit = 16 << 10
+			}
 			multipart := strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data")
 			if multipart && r.URL.Path == "/posts" && st.User != nil {
 				limit = MaxPhotos*MaxPhotoBytes + MaxPostClipBytes + (1 << 20)
@@ -400,7 +427,9 @@ func (a *App) middleware(next http.Handler) http.Handler {
 				a.formError(w, r, 413, "That submission is too large or could not be read.")
 				return
 			}
-			if len(r.PostForm["csrf"]) != 1 || !token.Equal(r.PostForm.Get("csrf"), st.CSRF) {
+			// The request pages check their own token: a requester has no
+			// session, and a pending account carries only its ticket.
+			if !askPath(r.URL.Path) && (len(r.PostForm["csrf"]) != 1 || !token.Equal(r.PostForm.Get("csrf"), st.CSRF)) {
 				a.formError(w, r, 403, "This form has expired. Reload the page and try again.")
 				return
 			}
@@ -425,6 +454,10 @@ func (a *App) private(next http.HandlerFunc) http.HandlerFunc {
 			}
 			if strings.HasPrefix(r.URL.Path, "/photos/") || strings.HasPrefix(r.URL.Path, "/clips/") {
 				http.NotFound(w, r)
+				return
+			}
+			// An account waiting for approval sees its waiting page.
+			if a.joinPages != nil && a.joinPages.RedirectPending(w, r) {
 				return
 			}
 			a.redirect(w, r, "/login")
@@ -457,6 +490,12 @@ func (a *App) page(r *http.Request, p Page) Page {
 	}
 	p.User = state(r).User
 	p.ReadOnly = a.readOnly
+	if p.User != nil && p.User.Owner() {
+		p.JoinBadge = a.joinBadge(r)
+	}
+	if p.View == "login" || p.View == "join" {
+		p.AskToJoin = a.askToJoin(r)
+	}
 	switch p.View {
 	case "timeline", "person", "catch-up", "reply-inbox", "search", "on-this-day":
 		if list, ok := readingList(r.URL.RequestURI()); ok {

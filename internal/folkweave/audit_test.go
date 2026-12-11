@@ -184,6 +184,20 @@ func TestReadingQueriesUseTheirIndexes(t *testing.T) {
 	}
 }
 
+// undoSchema12 removes what schema 12 added for requests to join.
+var undoSchema12 = []string{
+	"DROP INDEX users_join_pending",
+	"ALTER TABLE users DROP COLUMN join_nonce",
+	"ALTER TABLE users DROP COLUMN join_requested_at",
+	"ALTER TABLE users DROP COLUMN join_message",
+	"ALTER TABLE users DROP COLUMN join_via",
+	"ALTER TABLE users DROP COLUMN join_approved_at",
+	"ALTER TABLE users DROP COLUMN join_approved_by",
+	"ALTER TABLE settings DROP COLUMN ask_to_join",
+	"ALTER TABLE settings DROP COLUMN join_waiting_limit",
+	"ALTER TABLE settings DROP COLUMN join_hourly_limit",
+}
+
 // downgrade makes a current database look like it was written by an older
 // Folkweave, by running statements that undo the newer schema.
 func downgrade(t *testing.T, version int, undo ...string) string {
@@ -192,6 +206,9 @@ func downgrade(t *testing.T, version int, undo ...string) string {
 	s, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if version < 12 {
+		undo = append(undoSchema12[:len(undoSchema12):len(undoSchema12)], undo...)
 	}
 	for _, statement := range append(undo, "DROP TABLE schema_version",
 		fmt.Sprintf("CREATE TABLE schema_version(version INTEGER NOT NULL CHECK(version=%d))", version),

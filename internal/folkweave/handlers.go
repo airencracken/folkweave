@@ -1,9 +1,9 @@
 package folkweave
 
 import (
-	"database/sql"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,10 +13,9 @@ import (
 
 	"github.com/airencracken/comfylib/analytics"
 	"github.com/airencracken/comfylib/invitation"
-	passwords "github.com/airencracken/comfylib/password"
+	"github.com/airencracken/comfylib/join"
 	"github.com/airencracken/comfylib/token"
 	"github.com/airencracken/comfylib/ui"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func (a *App) loginForm(w http.ResponseWriter, r *http.Request) {
@@ -30,19 +29,19 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	username := r.PostForm.Get("username")
-	password := r.PostForm.Get("password")
-	u, hash, err := a.store.Credentials(r.Context(), username)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		a.fail(w, r, err)
+	u, hash, err := authenticate(r.Context(), a.store, a.dummyHash, username, r.PostForm.Get("password"))
+	// An account waiting for approval gets its waiting page, never a
+	// session.
+	if errors.Is(err, join.ErrPending) && a.joinPages.SignedIn(w, r, u.ID) == nil {
+		return
+	}
+	if errors.Is(err, errBadCredentials) || errors.Is(err, join.ErrPending) {
+		a.countSecurity(r, analytics.RecordFailedSignIn)
+		a.render(w, r, 422, Page{View: "login", Title: "Sign in", Username: username, Error: "That username and password did not match."})
 		return
 	}
 	if err != nil {
-		hash = string(a.dummyHash)
-	}
-	match := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
-	if err != nil || match != nil || !passwords.Fits(password) || u.Disabled {
-		a.countSecurity(r, analytics.RecordFailedSignIn)
-		a.render(w, r, 422, Page{View: "login", Title: "Sign in", Username: username, Error: "That username and password did not match."})
+		a.fail(w, r, err)
 		return
 	}
 	if a.finishFirstFactor(w, r, u.ID, hash) {
@@ -530,12 +529,29 @@ func (a *App) deleteReply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) people(w http.ResponseWriter, r *http.Request) {
-	people, err := a.store.People(r.Context(), state(r).User != nil && state(r).User.Owner())
+	owner := state(r).User != nil && state(r).User.Owner()
+	people, err := a.store.People(r.Context(), owner)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	a.render(w, r, 200, Page{View: "people", Title: "People", People: people})
+	p := Page{View: "people", Title: "People", People: people}
+	if owner && a.requests != nil {
+		if p.JoinQueue, err = a.joinQueue(r); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		records, err := a.store.joinRecords(r.Context())
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		p.JoinRecords = make(map[int64]template.HTML, len(records))
+		for id, record := range records {
+			p.JoinRecords[id] = record.HTML()
+		}
+	}
+	a.render(w, r, 200, p)
 }
 func (a *App) person(w http.ResponseWriter, r *http.Request) {
 	id, err := routeID(r)
@@ -631,7 +647,15 @@ func (a *App) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	a.redirect(w, r, "/invitations")
 }
 func (a *App) settings(w http.ResponseWriter, r *http.Request) {
-	a.render(w, r, 200, Page{View: "settings", Title: "Settings", Backup: a.Backups.Status()})
+	a.renderSettings(w, r, 200, "")
+}
+func (a *App) renderSettings(w http.ResponseWriter, r *http.Request, status int, problem string) {
+	ask, limits, err := a.joinSettings(r, problem)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.render(w, r, status, Page{View: "settings", Title: "Settings", Backup: a.Backups.Status(), AskToJoin: ask, JoinLimits: limits})
 }
 func (a *App) configure(w http.ResponseWriter, r *http.Request) {
 	if err := a.store.Configure(r.Context(), state(r).User.ID, r.PostForm.Get("title"), r.PostForm.Get("about"), r.PostForm.Get("palette")); err != nil {

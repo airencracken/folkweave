@@ -143,7 +143,7 @@ func (s *Store) KeyUser(ctx context.Context, presented string, now time.Time) (U
 	var id int64
 	var hash, scopes string
 	var used sql.NullInt64
-	err := s.db.QueryRowContext(ctx, "SELECT k.id,k.hash,k.scopes,k.last_used_at,u.id,u.username,u.name,u.bio,u.role,u.disabled FROM api_keys k JOIN users u ON u.id=k.user_id WHERE k.prefix=? AND u.disabled=0", prefix).
+	err := s.db.QueryRowContext(ctx, "SELECT k.id,k.hash,k.scopes,k.last_used_at,u.id,u.username,u.name,u.bio,u.role,u.disabled FROM api_keys k JOIN users u ON u.id=k.user_id WHERE k.prefix=? AND u.disabled=0 AND u.join_nonce IS NULL", prefix).
 		Scan(&id, &hash, &scopes, &used, &u.ID, &u.Username, &u.Name, &u.Bio, &u.Role, &u.Disabled)
 	if err != nil {
 		return User{}, apiscope.Grant{}, err

@@ -16,7 +16,7 @@ import (
 func (a *App) registerTwoFactor(mux *http.ServeMux) error {
 	factor, err := twofactor.New(context.Background(), a.store.db, os.Getenv("FOLKWEAVE_TOTP_KEY"),
 		"Folkweave", "/", twofactor.Sessions{
-			CredentialSQL: `SELECT password_hash FROM users WHERE id=? AND disabled=0`,
+			CredentialSQL: `SELECT password_hash FROM users WHERE id=? AND disabled=0 AND join_nonce IS NULL`,
 			TokenColumn:   "token_hash", ExpiryColumn: "expires_at",
 			Lifetime: 7 * 24 * time.Hour, Milliseconds: true,
 		}, twofactor.Hooks{

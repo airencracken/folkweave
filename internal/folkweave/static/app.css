@@ -67,6 +67,8 @@ details p { margin-top: 10px; }
 .welcome-copy p { max-width: 36ch; color: var(--comfy-muted); }
 .welcome-mascot { display: block; width: 160px; height: 160px; object-fit: contain; }
 .welcome .account-page { max-width: 440px; margin: 0; }
+.join-request { max-width: 640px; margin: 0 auto; }
+.join-queue, .join-settings h3 { margin-block: 1.5rem; }
 
 /* Composer */
 .composer { padding: 24px; border-top: 3px solid var(--gold); }

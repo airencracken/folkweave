@@ -50,6 +50,9 @@ type User struct {
 	Bio      string `json:"bio"`
 	Role     string `json:"role"`
 	Disabled bool   `json:"-"`
+	// Pending is set only by Credentials, for an account still waiting for
+	// an owner to approve its request to join. Nothing else returns one.
+	Pending bool `json:"-"`
 }
 
 func (u User) Owner() bool { return u.Role == "owner" && !u.Disabled }
@@ -219,18 +222,25 @@ func scanUser(row scanner) (User, error) {
 	err := row.Scan(&u.ID, &u.Username, &u.Name, &u.Bio, &u.Role, &u.Disabled)
 	return u, err
 }
+
+// User returns a member. An account still waiting for approval is not one.
 func (s *Store) User(ctx context.Context, id int64) (User, error) {
-	return scanUser(s.db.QueryRowContext(ctx, "SELECT "+userColumns+" FROM users WHERE id=?", id))
+	return scanUser(s.db.QueryRowContext(ctx, "SELECT "+userColumns+" FROM users WHERE id=? AND join_nonce IS NULL", id))
 }
+
+// Credentials returns the account with the username and its password hash.
+// It is the only lookup that finds an account waiting for approval, marked
+// Pending, so sign-in can send it to the waiting page once its password
+// matches.
 func (s *Store) Credentials(ctx context.Context, username string) (User, string, error) {
-	var id int64
+	var u User
 	var hash string
-	err := s.db.QueryRowContext(ctx, "SELECT id,password_hash FROM users WHERE username=?", strings.ToLower(strings.TrimSpace(username))).Scan(&id, &hash)
+	err := s.db.QueryRowContext(ctx, "SELECT "+userColumns+",join_nonce IS NOT NULL,password_hash FROM users WHERE username=?", strings.ToLower(strings.TrimSpace(username))).
+		Scan(&u.ID, &u.Username, &u.Name, &u.Bio, &u.Role, &u.Disabled, &u.Pending, &hash)
 	if err != nil {
 		return User{}, "", err
 	}
-	u, err := s.User(ctx, id)
-	return u, hash, err
+	return u, hash, nil
 }
 func (s *Store) Settings(ctx context.Context) (Settings, error) {
 	var v Settings
@@ -240,7 +250,7 @@ func (s *Store) Settings(ctx context.Context) (Settings, error) {
 func requireUser(ctx context.Context, tx *sql.Tx, id int64, owner bool) error {
 	var role string
 	var disabled bool
-	err := tx.QueryRowContext(ctx, "SELECT role,disabled FROM users WHERE id=?", id).Scan(&role, &disabled)
+	err := tx.QueryRowContext(ctx, "SELECT role,disabled FROM users WHERE id=? AND join_nonce IS NULL", id).Scan(&role, &disabled)
 	if errors.Is(err, sql.ErrNoRows) || disabled || (owner && role != "owner") {
 		return ErrForbidden
 	}
@@ -351,7 +361,7 @@ func (s *Store) Register(ctx context.Context, username, hash, name, secret strin
 	return id, tx.Commit()
 }
 func (s *Store) Session(ctx context.Context, hash string) (User, error) {
-	return scanUser(s.db.QueryRowContext(ctx, "SELECT u.id,u.username,u.name,u.bio,u.role,u.disabled FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0", hash, time.Now().UnixMilli()))
+	return scanUser(s.db.QueryRowContext(ctx, "SELECT u.id,u.username,u.name,u.bio,u.role,u.disabled FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0 AND u.join_nonce IS NULL", hash, time.Now().UnixMilli()))
 }
 func (s *Store) NewSession(ctx context.Context, userID int64) (string, error) {
 	secret, hash := token.New()
@@ -377,6 +387,10 @@ func (s *Store) DeleteSession(ctx context.Context, hash string) error {
 	return err
 }
 
+// ErrNoMember reports a username that names no member, including an account
+// still waiting for an owner to approve its request to join.
+var ErrNoMember = errors.New("no member has that username")
+
 // SetPassword is an administrative CLI operation. A reset usually means the
 // account may have been compromised, so every session and API key is
 // revoked in the same transaction.
@@ -390,7 +404,10 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 	}
 	defer tx.Rollback()
 	var id int64
-	if err = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE username=?", strings.ToLower(strings.TrimSpace(username))).Scan(&id); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE username=? AND join_nonce IS NULL", strings.ToLower(strings.TrimSpace(username))).Scan(&id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNoMember
+		}
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, "UPDATE users SET password_hash=? WHERE id=?", hash, id); err != nil {
@@ -405,9 +422,11 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string) error {
 	return tx.Commit()
 }
 func (s *Store) People(ctx context.Context, includeDisabled ...bool) ([]User, error) {
-	query := "SELECT " + userColumns + " FROM users"
+	// Accounts waiting for approval are not members; owners see them in the
+	// requests queue instead.
+	query := "SELECT " + userColumns + " FROM users WHERE join_nonce IS NULL"
 	if len(includeDisabled) == 0 || !includeDisabled[0] {
-		query += " WHERE disabled=0"
+		query += " AND disabled=0"
 	}
 	rows, err := s.db.QueryContext(ctx, query+" ORDER BY name COLLATE NOCASE,id")
 	if err != nil {
@@ -429,7 +448,7 @@ func (s *Store) Profile(ctx context.Context, id int64, name, bio string) error {
 	if err != nil || p.Name == "" {
 		return ErrInvalid
 	}
-	result, err := s.db.ExecContext(ctx, "UPDATE users SET name=?,bio=? WHERE id=? AND disabled=0", p.Name, p.Bio, id)
+	result, err := s.db.ExecContext(ctx, "UPDATE users SET name=?,bio=? WHERE id=? AND disabled=0 AND join_nonce IS NULL", p.Name, p.Bio, id)
 	if err != nil {
 		return err
 	}
@@ -447,7 +466,7 @@ func (s *Store) SetDisabled(ctx context.Context, actor, id int64, disabled bool)
 	if err = requireUser(ctx, tx, actor, true); err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, "UPDATE users SET disabled=? WHERE id=? AND role!='owner'", disabled, id)
+	res, err := tx.ExecContext(ctx, "UPDATE users SET disabled=? WHERE id=? AND role!='owner' AND join_nonce IS NULL", disabled, id)
 	if err != nil {
 		return err
 	}
