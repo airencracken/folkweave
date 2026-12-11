@@ -201,8 +201,8 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	}}
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(assets, "static")
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(static))))
-	mux.Handle("GET /static/comfyware/", http.StripPrefix("/static/comfyware/", http.FileServer(http.FS(ui.Assets()))))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", ui.Static(static)))
+	mux.Handle("GET /static/comfyware/", http.StripPrefix("/static/comfyware/", ui.Static(ui.Assets())))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprintln(w, "ok")

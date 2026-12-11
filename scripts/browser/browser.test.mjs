@@ -776,3 +776,68 @@ test('people ask to join, wait, and owners approve, decline and set limits', asy
     await stopProcess(own);
   }
 });
+
+test('Jump to uses current destinations and keeps searches local until Enter', async () => {
+  for (const width of [320, 1280]) {
+    const context = await browser.newContext({ storageState: signedInState, viewport: { width, height: 720 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(origin + '/people', { waitUntil: 'networkidle' });
+      const trigger = page.getByRole('button', { name: 'Jump to', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Jump to' });
+      const input = dialog.getByRole('combobox');
+      const options = dialog.getByRole('option');
+      await page.locator('header nav').evaluate(nav => {
+        for (const href of ['https://outside.example/', 'data:text/plain,unsafe', '/hidden']) {
+          const link = document.createElement('a');
+          link.textContent = 'Unlisted';
+          link.href = href;
+          link.hidden = href === '/hidden';
+          nav.append(link);
+        }
+      });
+      const requests = [];
+      page.on('request', request => requests.push(request.url()));
+      await trigger.focus();
+      await page.keyboard.press('Control+k');
+      await input.waitFor();
+      assert(await input.evaluate(node => document.activeElement === node));
+      assert(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth));
+      assert.equal(await dialog.getByText('Sign out').count(), 0);
+      assert.equal(await dialog.getByText('Unlisted').count(), 0);
+      await page.locator('header nav a').filter({ hasText: 'Unlisted' }).evaluateAll(links => links.forEach(link => link.remove()));
+      await page.screenshot({ path: root + 'dist/screenshots/jump-' + width + '.png' });
+      await page.keyboard.press('ArrowUp');
+      assert.equal(await options.last().getAttribute('aria-selected'), 'true');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await options.first().getAttribute('aria-selected'), 'true');
+      await input.fill('wit');
+      await page.screenshot({ path: root + 'dist/screenshots/jump-search-' + width + '.png' });
+      await input.fill('wit app');
+      assert.equal(await options.first().getAttribute('href'), 'https://suite.example.org/');
+      assert.equal(await options.first().getAttribute('rel'), 'noreferrer');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      assert(await trigger.evaluate(node => document.activeElement === node));
+      await trigger.click();
+      const query = 'Café & tea? #1 <b>friends</b>';
+      await input.fill(query);
+      assert.equal(await options.count(), 1);
+      assert.equal(await options.locator('b').count(), 0);
+      assert.equal(new URL(await options.first().getAttribute('href')).searchParams.get('q'), query);
+      assert.deepEqual(requests, []);
+      await input.press('Enter');
+      await page.waitForURL(url => url.pathname === '/search' && url.searchParams.get('q') === query);
+      const search = page.locator('#search-query');
+      await search.focus();
+      await page.keyboard.press('Control+k');
+      assert.equal(await dialog.count(), 0);
+      await trigger.click();
+      await input.fill('your acc');
+      await input.press('Enter');
+      await page.waitForURL(origin + '/account');
+    } finally {
+      await context.close();
+    }
+  }
+});
