@@ -2,7 +2,7 @@ import { findBrowser, reservePort, spawnServer, stopProcess } from '../browser-r
 import { act, assertReadingPosition, checkSuiteControls } from '../browser-controls.mjs';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -547,6 +547,9 @@ for (const javascript of [true, false]) {
   });
 }
 
+// Whether the server under test can make clip posters; it looks ffmpeg up on the same PATH.
+const hasFfmpeg = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0;
+
 test('share a video clip that plays only when asked', async () => {
   const clip = await readFile(root + 'internal/folkweave/testdata/clip.webm');
   for (const [width, colorScheme] of [[320, 'light'], [1280, 'dark']]) {
@@ -573,14 +576,17 @@ test('share a video clip that plays only when asked', async () => {
       assert.equal(await video.getAttribute('preload'), 'none');
       assert.equal(await video.getAttribute('aria-label'), 'Colour bars counting to one second');
       let reloaded;
-      for (let attempt = 0; attempt < 20; attempt++) {
+      // Folkweave makes posters with ffmpeg when it is on the PATH. Without it
+      // (the container images, the shared CI runner) clips simply have none.
+      for (let attempt = 0; attempt < (hasFfmpeg ? 20 : 1); attempt++) {
         await page.reload();
         reloaded = page.locator('article').filter({ hasText: body }).locator('video');
         await reloaded.waitFor();
         if (await reloaded.getAttribute('poster')) break;
         await page.waitForTimeout(250);
       }
-      assert.match(await reloaded.getAttribute('poster') || '', /^\/clips\/[0-9a-f]{32}\/poster$/, 'the poster is made in the background');
+      if (hasFfmpeg) assert.match(await reloaded.getAttribute('poster') || '', /^\/clips\/[0-9a-f]{32}\/poster$/, 'the poster is made in the background');
+      else assert.equal(await reloaded.getAttribute('poster'), null, 'a clip without ffmpeg has no poster');
       assert.deepEqual(requests, [], 'the clip loaded before anyone pressed play');
       const size = await reloaded.evaluate(element => new Promise((resolve, reject) => {
         element.addEventListener('loadedmetadata', () => resolve([element.videoWidth, element.videoHeight]), { once: true });
