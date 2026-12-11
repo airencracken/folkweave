@@ -6,7 +6,8 @@ A private timeline for your people. A thought, a photograph, a bit of your day.
 
 Folkweave is a small, self-hosted Comfyware app for friends, family, or any
 group who choose each other. Each installation has its own accounts and
-invite-only membership. Members can see everything the group has posted.
+invite-only membership; owners can also let people ask to join. Members can see
+everything the group has posted.
 
 Current release: **[0.17.0](https://github.com/airencracken/folkweave/releases/tag/v0.17.0)**. [What's new](docs/release-notes.md)
 
@@ -62,7 +63,8 @@ before you invite anyone.
 
 ## What members can do
 
-- Join with an invitation link and see the group's earlier posts.
+- Join with an invitation link and see the group's earlier posts, or, when an
+  owner allows it, ask to join and wait for an owner to approve the request.
 - Post short or long text, links, and up to ten photos with descriptions.
 - Paste an Imvault album share link to show the album as a card for as long as
   the link works.
@@ -111,7 +113,8 @@ the scope.
 
 Owners see **Admin** in the main navigation. It holds three pages:
 
-- **Settings**: the group's name, description, site colors, and backup status.
+- **Settings**: the group's name, description, site colors, requests to join,
+  and backup status.
 - **Invitations**: create links that admit 1 to 50 people. Choose an expiry in
   days, with seven days as the default. Leave it blank or enter zero for no
   expiry. Each
@@ -120,6 +123,43 @@ Owners see **Admin** in the main navigation. It holds three pages:
 
 Suspend or restore a member under **People**. Suspending ends their sessions,
 revokes their API keys, and keeps their posts.
+
+### Who can join
+
+Folkweave is invitation-only. An owner can also tick **Let people ask to
+join** under **Settings**, in **Requests to join**. It is off until an owner
+turns it on, including after an upgrade.
+
+| Setting | Who can join |
+| --- | --- |
+| Off (the default) | Only people with an invitation link |
+| On | People with an invitation link, at once; anyone else can ask, and an owner approves each request |
+
+With it on, the sign-in and invitation pages link to **Ask to join** at
+`/ask`. A request is a username, a password of at least 12 characters, and an
+optional message to the owners of up to 500 characters, shown as plain text.
+The account it makes can do nothing yet: signing in with it shows only "Your
+request is waiting for an owner to approve it", with buttons to sign out or to
+withdraw and delete the request. It is not listed among members, can't read
+the timeline, posts, polls or profiles, and its API keys never work.
+
+Owners see a count beside **Admin** on every page while requests wait, and
+answer them at the top of **People**: the username, the message, when they
+asked, and **Approve** or **Decline**. Folkweave sends no email. Approving
+makes an ordinary member, never an owner, who can then sign in. Their entry on
+People keeps the record: joined by request, their message, who approved it and
+when. Declining deletes the account and frees the username. A request nobody
+answers is deleted after 30 days. An invitation always lets someone in at once,
+without approval, whether requests are on or off.
+
+Two limits stop a flood of requests, and owners can change them under
+**Requests to join** while Folkweave runs: how many requests may wait at once
+(50 by default, 1 to 1000; at the limit the form says requests are paused) and
+how many requests one network may send in an hour (5 by default, 1 to 60).
+
+Waiting requesters carry a signed ticket instead of a session. Its key is
+`join.key` in the data directory, made on first start. Losing it only means
+waiting requesters sign in again.
 
 To reset a password, run this as the account that owns the data directory. A
 reset usually means the account may have been compromised, so it ends that

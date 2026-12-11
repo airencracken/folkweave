@@ -52,3 +52,13 @@ Comfylib provides invitation tokens and status, shared account and invitation
 styles, profile checks, password prompts, client address handling, and backup
 compression and retention. Folkweave owns membership rules, routes, the schema,
 and everything social.
+
+Requests to join use comfylib's `join` package for the form, the waiting page
+and its signed ticket, the owners' queue, badge, limits form and join record.
+Folkweave keeps the pending state on its own `users` table: an account is
+waiting exactly while `join_nonce` is set. Every lookup that treats an account
+as a member leaves those rows out: sessions, sign-in, API keys, two-factor
+sign-in, community sign-in, profiles, People, invitation and session creation,
+suspension, `set-password`, time zones and the member counts on Metrics. Only
+sign-in's own check finds a waiting account, and only to send it to the waiting
+page once its password matches.

@@ -32,4 +32,5 @@ Pass `--data-dir DIRECTORY` to pick a portable install. Passwords need at least
 `set-password` signs that account out everywhere.
 
 `folkweave help COMMAND` shows each command's options. After you sign in,
-the group settings and invitations are under **Admin**.
+the group settings and invitations are under **Admin**. Folkweave starts
+invitation-only; to let people ask to join, see [who can join](../README.md#who-can-join).

@@ -10,7 +10,8 @@ earlier posts, and the invitation and join pages say so before they join.
 
 ## What is built
 
-Members join through an invitation, choose a name, post text or photos, reply,
+Members join through an invitation, or ask to join when an owner allows it and
+wait for an owner's approval. They choose a name, post text or photos, reply,
 and come back to earlier posts. Each post has a stable address. The timeline is
 newest first. Replies and edits keep a post in place. **Older posts** loads
 the next page. New posts wait behind a button so the page does not jump.
@@ -25,7 +26,8 @@ Search looks for literal text in posts, replies, and photo descriptions. Each
 result opens its source, and subsequent searches reflect edits and removals.
 
 Saved posts are personal. Profiles show who is speaking. Owners can close
-invitations, suspend members, and remove posts and replies. Authors can edit
+invitations, approve or decline requests to join, suspend members, and remove
+posts and replies. Authors can edit
 their posts and delete them from the **More** menu. Authors can also remove
 their own replies. Suspending a member ends their sessions.
 Owners can pin up to five posts at the top of the timeline. Deleting a post

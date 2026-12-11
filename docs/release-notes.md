@@ -4,6 +4,14 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## Unreleased
+
+Owners can let people ask to join. Folkweave stays invitation-only until an owner ticks **Let people ask to join** under **Settings**, in **Requests to join**; upgrading leaves it off. With it on, the sign-in and invitation pages link to **Ask to join**, where someone without an invitation chooses a username and password and writes a short message to the owners. Their account can do nothing until an owner approves it: signing in shows only a page saying the request is waiting, with buttons to sign out or withdraw it. It is never listed among members and can't read the timeline, posts, polls or profiles, and API keys never work for it. A count beside **Admin** shows owners how many requests wait, and **People** lists them with **Approve** and **Decline**. Approving makes an ordinary member and keeps a record on their People entry of their message and who approved them; declining deletes the account. Requests nobody answers are deleted after 30 days, and invitations still let people in at once. Owners can change how many requests may wait at once (50 by default) and how many one network may send an hour (5 by default). Folkweave sends no email about requests. See [who can join](../README.md#who-can-join).
+
+Back up your data directory before upgrading. Schema 12 adds the request columns to accounts and the requests setting and limits to the group settings; existing accounts stay members. On first start Folkweave makes `join.key` in the data directory to sign the waiting page's tickets.
+
+This release uses Comfylib 0.18.0 and its OIDC module 0.1.1.
+
 ## 0.17.0
 
 Paste an Imvault album share link into a post and Folkweave shows the album's cover, title, and size as a card. The card lasts as long as the link: once the link expires or its owner revokes it, the post shows the plain link again and Folkweave deletes its copy. Folkweave fetches the card in the background, so sharing never waits for Imvault, and an edit made while a card is being fetched always wins. This needs Imvault in `FOLKWEAVE_APPS`; see [Comfyware connections](suite.md#imvault-album-cards).
