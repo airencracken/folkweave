@@ -3,8 +3,8 @@ module github.com/airencracken/folkweave
 go 1.26.11
 
 require (
-	github.com/airencracken/comfylib v0.15.1
-	github.com/airencracken/comfylib/oidc v0.1.0
+	github.com/airencracken/comfylib v0.18.0
+	github.com/airencracken/comfylib/oidc v0.1.1
 	github.com/gofrs/flock v0.13.1
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.46.0
