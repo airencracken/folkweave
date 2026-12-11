@@ -15,6 +15,7 @@ button:hover, .button:hover { filter: brightness(.93); }
 button:disabled { opacity: .55; cursor: wait; }
 button.secondary, .button.secondary { background: transparent; color: var(--comfy-accent); border-color: var(--comfy-border); }
 button.danger { background: var(--comfy-danger); border-color: var(--comfy-danger); color: var(--comfy-raised); }
+button.comfy-join-decline, button.comfy-join-withdraw { background: transparent; color: var(--comfy-danger); border-color: var(--comfy-danger); }
 input:not([type=hidden]), textarea, select { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; padding: 11px 13px; border: 1px solid var(--comfy-border); border-radius: var(--comfy-radius-small); background: var(--comfy-raised); }
 textarea { resize: vertical; line-height: 1.65; }
 input[type=file] { padding: 7px; }
