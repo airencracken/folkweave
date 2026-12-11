@@ -117,8 +117,9 @@ Owners see **Admin** in the main navigation. It holds three pages:
   and backup status.
 - **Invitations**: create links that admit 1 to 50 people. Choose an expiry in
   days, with seven days as the default. Leave it blank or enter zero for no
-  expiry. Each
-  link is shown once.
+  expiry. Each link is shown once.
+  Use **Show open invitations** to find links that still have uses left.
+  **Older invitations** continues through the list in groups of 100.
 - **Metrics**: health totals for the installation.
 
 Suspend or restore a member under **People**. Suspending ends their sessions,

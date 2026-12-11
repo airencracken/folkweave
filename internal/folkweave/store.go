@@ -284,8 +284,10 @@ func (s *Store) newInvitation(ctx context.Context, creator int64, uses, days int
 	}
 	return secret, tx.Commit()
 }
-func (s *Store) Invitations(ctx context.Context) ([]Invitation, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,expires_at,max_uses,uses,revoked FROM invitations ORDER BY id DESC LIMIT 100")
+func (s *Store) invitations(ctx context.Context, b invitation.Browse) ([]Invitation, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,expires_at,max_uses,uses,revoked FROM invitations
+ WHERE id<=? AND (NOT ? OR (revoked=0 AND uses<max_uses AND (expires_at=-1 OR expires_at>?)))
+ ORDER BY id DESC LIMIT ?`, b.UpperID(), b.OnlyOpen, time.Now().UnixMilli(), invitation.PageSize+1)
 	if err != nil {
 		return nil, err
 	}

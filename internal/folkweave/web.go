@@ -11,6 +11,7 @@ import (
 	"github.com/airencracken/comfylib/analytics"
 	"github.com/airencracken/comfylib/apiscope"
 	"github.com/airencracken/comfylib/displaytime"
+	"github.com/airencracken/comfylib/invitation"
 	"github.com/airencracken/comfylib/join"
 	"github.com/airencracken/comfylib/problem"
 	"github.com/airencracken/comfylib/ratelimit"
@@ -128,6 +129,8 @@ type Page struct {
 	Search                                                                    searchPage
 	People                                                                    []User
 	Invitations                                                               []Invitation
+	InviteBrowse                                                              invitation.Browse
+	OlderInvites                                                              string
 	Saved                                                                     bool
 	ReadOnly                                                                  bool
 	OOB                                                                       bool

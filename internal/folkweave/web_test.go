@@ -446,3 +446,44 @@ func TestSecureCookieAndAuthenticationLimits(t *testing.T) {
 		t.Fatal("auth limit absent", fmt.Sprint(w.Code))
 	}
 }
+
+func TestOlderInvitationsStayManageable(t *testing.T) {
+	s, _, c := webFixture(t)
+	c.signIn(t, "owner")
+	ctx := t.Context()
+	var owner int64
+	if err := s.db.QueryRow("SELECT id FROM users WHERE role='owner' LIMIT 1").Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := s.newInvitation(ctx, owner, 1, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := s.db.QueryRow("SELECT id FROM invitations WHERE token_hash=?", token.Hash(raw)).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<100)
+ INSERT INTO invitations(token_hash,creator_id,expires_at,max_uses) SELECT hex(randomblob(32)),?,-1,1 FROM n`, owner); err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/invitations/%d/revoke", id)
+	first := c.request("GET", "/invitations?open=1", nil, nil)
+	older := fmt.Sprintf("/invitations?open=1&start=%d", id)
+	if first.Code != 200 || !strings.Contains(first.Body.String(), strings.ReplaceAll(older, "&", "&amp;")) || strings.Contains(first.Body.String(), path) {
+		t.Fatal("missing cursor or unbounded page")
+	}
+	if _, err := s.NewInvitation(ctx, owner, 1); err != nil {
+		t.Fatal(err)
+	}
+	get := func() string { return c.request("GET", older, nil, nil).Body.String() }
+	if body := get(); !strings.Contains(body, path) || strings.Contains(body, raw) || strings.Contains(body, "Older invitations") {
+		t.Fatal("older open link absent or secret disclosed")
+	}
+	if w := c.form(t, path, url.Values{}, false); w.Code != 303 || strings.Contains(get(), path) {
+		t.Fatal("revoked invitation still open")
+	}
+	if w := c.request("GET", "/invitations?start=-2", nil, nil); w.Code != 400 {
+		t.Fatal(w.Code)
+	}
+}

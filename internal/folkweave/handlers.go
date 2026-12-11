@@ -601,12 +601,25 @@ func (a *App) profile(w http.ResponseWriter, r *http.Request) {
 	a.redirect(w, r, "/account")
 }
 func (a *App) invitations(w http.ResponseWriter, r *http.Request) {
-	items, err := a.store.Invitations(r.Context())
+	b, err := invitation.ParseBrowse(r.URL.RawQuery)
+	if err != nil {
+		http.Error(w, "Invalid invitation page.", http.StatusBadRequest)
+		return
+	}
+	a.showInvitations(w, r, b, 200, "")
+}
+func (a *App) showInvitations(w http.ResponseWriter, r *http.Request, b invitation.Browse, status int, link string) {
+	items, err := a.store.invitations(r.Context(), b)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	a.render(w, r, 200, Page{View: "invitations", Title: "Invitations", Invitations: items})
+	older := ""
+	if len(items) > invitation.PageSize {
+		older = b.Older(items[invitation.PageSize].ID)
+		items = items[:invitation.PageSize]
+	}
+	a.render(w, r, status, Page{View: "invitations", Title: "Invitations", Invitations: items, InviteBrowse: b, OlderInvites: older, InviteURL: link})
 }
 func (a *App) invite(w http.ResponseWriter, r *http.Request) {
 	uses, err := strconv.Atoi(r.PostForm.Get("uses"))
@@ -627,12 +640,7 @@ func (a *App) invite(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	items, err := a.store.Invitations(r.Context())
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	a.render(w, r, 201, Page{View: "invitations", Title: "Invitations", Invitations: items, InviteURL: a.base.String() + "/join?invite=" + secret})
+	a.showInvitations(w, r, invitation.Browse{}, 201, a.base.String()+"/join?invite="+secret)
 }
 func (a *App) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	id, err := routeID(r)
