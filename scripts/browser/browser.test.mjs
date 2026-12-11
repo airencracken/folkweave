@@ -673,3 +673,106 @@ test('create, use and revoke a read-only API key', async () => {
     }
   }
 });
+
+// Requests to join run on their own server so their sign-ins and requests
+// don't spend the shared server's rate limits.
+test('people ask to join, wait, and owners approve, decline and set limits', async () => {
+  const port = await reservePort(); const site = 'http://127.0.0.1:' + port;
+  const own = await spawnServer(process.env.FOLKWEAVE_BINARY || root + 'dist/folkweave', ['demo', '--listen', '127.0.0.1:' + port], { env: { ...process.env, FOLKWEAVE_BACKUP_INTERVAL: '0' }, health: site + '/healthz' });
+  const contexts = [];
+  const open = async (options = {}) => { const context = await browser.newContext(options); contexts.push(context); return context.newPage(); };
+  const signInAt = async (page, username, password) => {
+    await page.goto(site + '/login');
+    await act(page.getByLabel('Username', { exact: true }), 'fill', username);
+    await act(page.getByLabel('Password', { exact: true }), 'fill', password);
+    await act(page.getByRole('button', { name: 'Sign in', exact: true }), 'click');
+  };
+  const ask = async (page, username, message) => {
+    await page.goto(site + '/login');
+    await act(page.getByRole('link', { name: 'ask to join', exact: true }), 'click');
+    await page.getByRole('heading', { name: 'Ask to join', exact: true }).waitFor();
+    await act(page.getByLabel('Username', { exact: true }), 'fill', username);
+    await act(page.getByLabel('Password', { exact: true }), 'fill', 'a-requester-password');
+    await act(page.getByLabel('Password again', { exact: true }), 'fill', 'a-requester-password');
+    await act(page.getByLabel(/Message to the owners/), 'fill', message);
+    await act(page.getByRole('button', { name: 'Send request', exact: true }), 'click');
+    await page.getByRole('heading', { name: 'Your request is waiting for an owner to approve it', exact: true }).waitFor();
+  };
+  try {
+    const owner = await open({ viewport: { width: 1280, height: 1000 } });
+    await signInAt(owner, 'demo', 'folkweave-demo-only'); await owner.waitForURL(site + '/');
+    // Off by default: the sign-in page has no link and /ask is closed.
+    const visitor = await open({ viewport: { width: 320, height: 900 } });
+    assert.equal((await visitor.goto(site + '/ask')).status(), 404);
+    await visitor.goto(site + '/login');
+    assert.equal(await visitor.getByRole('link', { name: 'ask to join', exact: true }).count(), 0);
+
+    // The owner turns requests on and sets the limits.
+    await owner.goto(site + '/settings');
+    await owner.getByRole('heading', { name: 'Requests to join', exact: true }).waitFor();
+    await act(owner.getByLabel('Let people ask to join', { exact: true }), 'check');
+    await act(owner.locator('#requests-to-join form').first().getByRole('button', { name: 'Save', exact: true }), 'click');
+    await owner.waitForURL(site + '/settings');
+    assert.equal(await owner.getByLabel('Let people ask to join', { exact: true }).isChecked(), true);
+    // The browser refuses 1001 itself; skip that to see the server refuse it too.
+    await owner.locator('.comfy-join-limits').evaluate(form => { form.noValidate = true; });
+    await act(owner.getByLabel('Requests that may wait at once', { exact: true }), 'fill', '1001');
+    await act(owner.locator('.comfy-join-limits').getByRole('button', { name: 'Save', exact: true }), 'click');
+    await owner.getByText('Choose 1 to 1000 waiting requests', { exact: false }).waitFor();
+    await act(owner.getByLabel('Requests that may wait at once', { exact: true }), 'fill', '20');
+    await act(owner.getByLabel('Requests one visitor may send an hour', { exact: true }), 'fill', '10');
+    await act(owner.locator('.comfy-join-limits').getByRole('button', { name: 'Save', exact: true }), 'click');
+    await owner.waitForURL(site + '/settings');
+    assert.equal(await owner.getByLabel('Requests that may wait at once', { exact: true }).inputValue(), '20');
+    assert.equal(await owner.getByLabel('Requests one visitor may send an hour', { exact: true }).inputValue(), '10');
+    assert.equal(await owner.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await owner.screenshot({ path: root + 'dist/screenshots/join-settings.png', fullPage: true });
+
+    // A visitor asks; the request form and the waiting page work on a phone.
+    await ask(visitor, 'wren', 'Hi, I am Ana’s cousin.');
+    assert.equal(await visitor.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await visitor.screenshot({ path: root + 'dist/screenshots/join-waiting-320.png', fullPage: true });
+    await visitor.goto(site + '/');
+    await visitor.waitForURL(site + '/ask/waiting');
+    await act(visitor.getByRole('button', { name: 'Sign out', exact: true }), 'click');
+    // Signing in again shows only the waiting page.
+    await signInAt(visitor, 'wren', 'a-requester-password');
+    await visitor.waitForURL(site + '/ask/waiting');
+    await visitor.getByText('Hi, I am Ana’s cousin.', { exact: true }).waitFor();
+    assert.equal((await visitor.goto(site + '/people')).url(), site + '/ask/waiting');
+
+    // The owner sees the badge and approves.
+    await owner.goto(site + '/');
+    const badge = owner.getByRole('link', { name: '1 request to join', exact: true });
+    await act(badge, 'click');
+    const queue = owner.getByRole('region', { name: 'Requests to join', exact: true });
+    await queue.getByText('Hi, I am Ana’s cousin.', { exact: true }).waitFor();
+    await owner.screenshot({ path: root + 'dist/screenshots/join-queue.png', fullPage: true });
+    await act(queue.getByRole('button', { name: 'Approve wren', exact: true }), 'click');
+    await owner.getByText('Approved. They can sign in now.', { exact: true }).waitFor();
+    await owner.getByText(/Joined by request on/).waitFor();
+    assert.equal(await owner.getByRole('link', { name: /request to join/ }).count(), 0);
+
+    // The new member signs in and uses the app.
+    const member = await open();
+    await signInAt(member, 'wren', 'a-requester-password'); await member.waitForURL(site + '/');
+    await act(member.getByLabel('Something to share?', { exact: true }), 'fill', 'Thanks for letting me in.');
+    await act(member.getByRole('button', { name: 'Share', exact: true }), 'click');
+    await member.locator('#feed .post').filter({ hasText: 'Thanks for letting me in.' }).waitFor();
+    assert.equal(await member.getByRole('link', { name: 'Admin', exact: true }).count(), 0);
+
+    // Another visitor asks without JavaScript, and the owner declines.
+    const second = await open({ javaScriptEnabled: false });
+    await ask(second, 'sorrel', 'Let me in');
+    await owner.goto(site + '/people');
+    await act(owner.getByRole('button', { name: 'Decline and delete sorrel', exact: true }), 'click');
+    await owner.getByText('Declined. The request was deleted.', { exact: true }).waitFor();
+    await second.goto(site + '/');
+    await second.waitForURL(site + '/login');
+    await signInAt(second, 'sorrel', 'a-requester-password');
+    await second.getByText('That username and password did not match.', { exact: true }).waitFor();
+  } finally {
+    for (const context of contexts) await context.close();
+    await stopProcess(own);
+  }
+});
