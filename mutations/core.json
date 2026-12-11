@@ -186,8 +186,8 @@
   {
     "name": "writes require CSRF verification",
     "file": "internal/folkweave/web.go",
-    "before": "if len(r.PostForm[\"csrf\"]) != 1 || !token.Equal(r.PostForm.Get(\"csrf\"), st.CSRF) {",
-    "after": "if false {",
+    "before": "(len(r.PostForm[\"csrf\"]) != 1 || !token.Equal(r.PostForm.Get(\"csrf\"), st.CSRF))",
+    "after": "false",
     "package": "./internal/folkweave",
     "run": "^TestCSRFOriginAndMethodBoundaries$"
   },

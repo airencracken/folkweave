@@ -2,8 +2,8 @@
   {
     "name": "keys of suspended members are refused",
     "file": "internal/folkweave/api_keys.go",
-    "before": "WHERE k.prefix=? AND u.disabled=0\"",
-    "after": "WHERE k.prefix=?\"",
+    "before": "WHERE k.prefix=? AND u.disabled=0 AND u.join_nonce IS NULL\"",
+    "after": "WHERE k.prefix=? AND u.join_nonce IS NULL\"",
     "package": "./internal/folkweave",
     "run": "^TestSuspensionAndPasswordResetsEndKeys$"
   },

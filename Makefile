@@ -33,7 +33,7 @@ test-mutation-anchors:
 	python3 scripts/comfy.py mutate --check mutations/*.json
 
 test-mutations:
-	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json mutations/polls.json mutations/clips.json mutations/share.json mutations/api_keys.json mutations/api_timeline.json
+	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json mutations/polls.json mutations/clips.json mutations/share.json mutations/api_keys.json mutations/api_timeline.json mutations/join.json
 
 check: test-mutation-anchors test-suite-assets test-config test-cli
 	python3 scripts/comfy.py test-containers

@@ -1,0 +1,338 @@
+[
+  {
+    "name": "sessions refuse pending accounts",
+    "file": "internal/folkweave/store.go",
+    "before": "AND u.disabled=0 AND u.join_nonce IS NULL\", hash",
+    "after": "AND u.disabled=0\", hash",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "member lookups leave pending accounts out",
+    "file": "internal/folkweave/store.go",
+    "before": "FROM users WHERE id=? AND join_nonce IS NULL\", id))",
+    "after": "FROM users WHERE id=?\", id))",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "acting accounts must not be pending",
+    "file": "internal/folkweave/store.go",
+    "before": "FROM users WHERE id=? AND join_nonce IS NULL\", id).Scan(&role, &disabled)",
+    "after": "FROM users WHERE id=?\", id).Scan(&role, &disabled)",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "People leaves pending accounts out",
+    "file": "internal/folkweave/store.go",
+    "before": "\"SELECT \" + userColumns + \" FROM users WHERE join_nonce IS NULL\"",
+    "after": "\"SELECT \" + userColumns + \" FROM users WHERE 1\"",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "pending accounts cannot change a profile",
+    "file": "internal/folkweave/store.go",
+    "before": "WHERE id=? AND disabled=0 AND join_nonce IS NULL\"",
+    "after": "WHERE id=? AND disabled=0\"",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "owners cannot suspend a pending account",
+    "file": "internal/folkweave/store.go",
+    "before": "AND role!='owner' AND join_nonce IS NULL\"",
+    "after": "AND role!='owner'\"",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "set-password leaves pending accounts alone",
+    "file": "internal/folkweave/store.go",
+    "before": "\"SELECT id FROM users WHERE username=? AND join_nonce IS NULL\"",
+    "after": "\"SELECT id FROM users WHERE username=?\"",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "API keys refuse pending accounts",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "AND u.disabled=0 AND u.join_nonce IS NULL\"",
+    "after": "AND u.disabled=0\"",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "member counts leave pending accounts out",
+    "file": "internal/folkweave/metrics.go",
+    "before": "WHERE disabled=0 AND join_nonce IS NULL\"",
+    "after": "WHERE disabled=0\"",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "pending accounts cannot save a time zone",
+    "file": "internal/folkweave/timezone.go",
+    "before": "AND disabled=0 AND join_nonce IS NULL ON CONFLICT",
+    "after": "AND disabled=0 ON CONFLICT",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "sign-in reports a pending account",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "\tif u.Pending {\n\t\treturn u, \"\", join.ErrPending",
+    "after": "\tif false {\n\t\treturn u, \"\", join.ErrPending",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "sign-in sends a pending account to the waiting page",
+    "file": "internal/folkweave/handlers.go",
+    "before": "if errors.Is(err, join.ErrPending) && a.joinPages.SignedIn(w, r, u.ID) == nil {",
+    "after": "if false && a.joinPages.SignedIn(w, r, u.ID) == nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsSignInOnlyToTheWaitingPage$"
+  },
+  {
+    "name": "member routes send a pending account to the waiting page",
+    "file": "internal/folkweave/web.go",
+    "before": "if a.joinPages != nil && a.joinPages.RedirectPending(w, r) {",
+    "after": "if false && a.joinPages.RedirectPending(w, r) {",
+    "package": "./internal/folkweave",
+    "run": "^TestPendingAccountsGetTheWaitingPageOnEveryMemberRoute$"
+  },
+  {
+    "name": "the request pages check their own token",
+    "file": "internal/folkweave/web.go",
+    "before": "if !askPath(r.URL.Path) && (len(",
+    "after": "if (len(",
+    "package": "./internal/folkweave",
+    "run": "^TestOwnerApprovesARequestAndTheMemberJoins$"
+  },
+  {
+    "name": "the request pages take at most 16 KiB",
+    "file": "internal/folkweave/web.go",
+    "before": "limit = 16 << 10",
+    "after": "limit = 256 << 10",
+    "package": "./internal/folkweave",
+    "run": "^TestTheRequestFormRefusesAdversarialInput$"
+  },
+  {
+    "name": "the cap counts as a limit, not past it",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "if waiting >= limit {",
+    "after": "if waiting > limit {",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "requests cannot take a used username",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "\tif taken {\n\t\treturn join.Request{}, join.ErrTaken",
+    "after": "\tif false {\n\t\treturn join.Request{}, join.ErrTaken",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "the cap counts only live requests",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "join_requested_at>?\", requested.Add(-join.Lifetime).Unix()",
+    "after": "join_requested_at>=?\", requested.Add(-join.Lifetime).Unix()",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "a pending account is named after its username",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "account.Username, hash, account.Username, requested.UnixMilli()",
+    "after": "account.Username, hash, \"Someone\", requested.UnixMilli()",
+    "package": "./internal/folkweave",
+    "run": "^TestOwnerApprovesARequestAndTheMemberJoins$"
+  },
+  {
+    "name": "approval needs a live request",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "WHERE id=? AND join_nonce=? AND join_requested_at>?\",\n\t\tapprover",
+    "after": "WHERE id=? AND join_nonce=?\",\n\t\tapprover",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "removal needs the request's nonce",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "\"DELETE FROM users WHERE id=? AND join_nonce=?\"",
+    "after": "\"DELETE FROM users WHERE id=? AND ?!=''\"",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "expiry deletes at thirty days",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "join_nonce IS NOT NULL AND join_requested_at<=?\", before.Unix()",
+    "after": "join_nonce IS NOT NULL AND join_requested_at<?\", before.Unix()",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "the queue lists oldest first",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "ORDER BY join_requested_at,id\"",
+    "after": "ORDER BY join_requested_at DESC,id\"",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "an approved member keeps the record",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "\tcase approved.Valid:\n\t\tr.State",
+    "after": "\tcase false:\n\t\tr.State",
+    "package": "./internal/folkweave",
+    "run": "^TestJoinStoreKeepsTheContract$"
+  },
+  {
+    "name": "requests are off unless an owner turns them on",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "\tif ask {\n\t\treturn join.ModeRequests, nil",
+    "after": "\tif true {\n\t\treturn join.ModeRequests, nil",
+    "package": "./internal/folkweave",
+    "run": "^TestRequestsToJoinAreOffUntilAnOwnerTurnsThemOn$"
+  },
+  {
+    "name": "only owners turn requests on",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "if err = requireUser(ctx, tx, actor, true); err != nil {\n\t\treturn err\n\t}\n\tif _, err = tx.ExecContext(ctx, \"UPDATE settings SET ask_to_join",
+    "after": "if err = requireUser(ctx, tx, actor, false); err != nil {\n\t\treturn err\n\t}\n\tif _, err = tx.ExecContext(ctx, \"UPDATE settings SET ask_to_join",
+    "package": "./internal/folkweave",
+    "run": "^TestOnlyOwnersAnswerRequestsAndChangeTheirSettings$"
+  },
+  {
+    "name": "only owners change the limits",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "if err = requireUser(ctx, tx, actor, true); err != nil {\n\t\treturn err\n\t}\n\tif _, err = tx.ExecContext(ctx, \"UPDATE settings SET join_waiting_limit",
+    "after": "if err = requireUser(ctx, tx, actor, false); err != nil {\n\t\treturn err\n\t}\n\tif _, err = tx.ExecContext(ctx, \"UPDATE settings SET join_waiting_limit",
+    "package": "./internal/folkweave",
+    "run": "^TestOnlyOwnersAnswerRequestsAndChangeTheirSettings$"
+  },
+  {
+    "name": "stored limits stay in their bounds",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "\tif !l.Valid() {\n\t\treturn ErrInvalid",
+    "after": "\tif false {\n\t\treturn ErrInvalid",
+    "package": "./internal/folkweave",
+    "run": "^TestOnlyOwnersAnswerRequestsAndChangeTheirSettings$"
+  },
+  {
+    "name": "the setting accepts only on or off",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "if value != \"\" && value != \"1\" {",
+    "after": "if false {",
+    "package": "./internal/folkweave",
+    "run": "^TestRequestsToJoinAreOffUntilAnOwnerTurnsThemOn$"
+  },
+  {
+    "name": "a stale decision says the request is gone",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "\tcase errors.Is(err, join.ErrNotFound):\n\t\tnotice = \"gone\"",
+    "after": "\tcase errors.Is(err, join.ErrNotFound):\n\t\tnotice = \"approved\"",
+    "package": "./internal/folkweave",
+    "run": "^TestDecisionsNeedTheOwnersTokenAndAWellFormedRequest$"
+  },
+  {
+    "name": "only owners see the queue",
+    "file": "internal/folkweave/handlers.go",
+    "before": "if owner && a.requests != nil {",
+    "after": "if a.requests != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestOnlyOwnersAnswerRequestsAndChangeTheirSettings$"
+  },
+  {
+    "name": "only owners see the badge",
+    "file": "internal/folkweave/web.go",
+    "before": "if p.User != nil && p.User.Owner() {\n\t\tp.JoinBadge",
+    "after": "if p.User != nil {\n\t\tp.JoinBadge",
+    "package": "./internal/folkweave",
+    "run": "^TestOnlyOwnersAnswerRequestsAndChangeTheirSettings$"
+  },
+  {
+    "name": "sign-in links to the form only while it is open",
+    "file": "internal/folkweave/web.go",
+    "before": "p.AskToJoin = a.askToJoin(r)",
+    "after": "p.AskToJoin = true",
+    "package": "./internal/folkweave",
+    "run": "^TestRequestsToJoinAreOffUntilAnOwnerTurnsThemOn$"
+  },
+  {
+    "name": "opening the queue deletes expired requests",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "if _, err := a.requests.Expire(r.Context()); err != nil {",
+    "after": "if _, err := a.requests.Count(r.Context()); err != nil {",
+    "package": "./internal/folkweave",
+    "run": "^TestRequestsExpireAfterThirtyDays$"
+  },
+  {
+    "name": "the join record names the approving owner",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "LEFT JOIN users a ON a.id=u.join_approved_by",
+    "after": "LEFT JOIN users a ON a.id=u.id",
+    "package": "./internal/folkweave",
+    "run": "^TestOwnerApprovesARequestAndTheMemberJoins$"
+  },
+  {
+    "name": "a taken username uses Folkweave's wording",
+    "file": "internal/folkweave/join_requests.go",
+    "before": "Taken:    sentence(ErrUsername.Error()),",
+    "after": "Taken:    \"\",",
+    "package": "./internal/folkweave",
+    "run": "^TestTakenUsernamesUseFolkweavesWording$"
+  },
+  {
+    "name": "a nonce is 32 characters",
+    "file": "internal/folkweave/schema_v12.sql",
+    "before": "length(join_nonce) = 32",
+    "after": "length(join_nonce) >= 1",
+    "package": "./internal/folkweave",
+    "run": "^TestFreshInstallHasRequestsToJoin$"
+  },
+  {
+    "name": "a deleted approver leaves the record",
+    "file": "internal/folkweave/schema_v12.sql",
+    "before": "REFERENCES users(id) ON DELETE SET NULL",
+    "after": "REFERENCES users(id)",
+    "package": "./internal/folkweave",
+    "run": "^TestFreshInstallHasRequestsToJoin$"
+  },
+  {
+    "name": "an upgrade leaves requests off",
+    "file": "internal/folkweave/schema_v12.sql",
+    "before": "ask_to_join INTEGER NOT NULL DEFAULT 0",
+    "after": "ask_to_join INTEGER NOT NULL DEFAULT 1",
+    "package": "./internal/folkweave",
+    "run": "^TestSchemaTwelveAddsRequestsToJoinOnUpgrade$"
+  },
+  {
+    "name": "the cap's bounds are in the schema",
+    "file": "internal/folkweave/schema_v12.sql",
+    "before": "CHECK (join_waiting_limit BETWEEN 1 AND 1000)",
+    "after": "CHECK (join_waiting_limit BETWEEN 0 AND 1000)",
+    "package": "./internal/folkweave",
+    "run": "^TestFreshInstallHasRequestsToJoin$"
+  },
+  {
+    "name": "schema 12 runs on upgrade",
+    "file": "internal/folkweave/migrate.go",
+    "before": "if version < 12 {",
+    "after": "if version < 11 {",
+    "package": "./internal/folkweave",
+    "run": "^TestSchemaTwelveAddsRequestsToJoinOnUpgrade$"
+  },
+  {
+    "name": "the request form opens only while requests are on",
+    "file": "internal/folkweave/templates/pages.html",
+    "before": "{{if .AskToJoin}}Ask its owner for an invitation, or",
+    "after": "{{if true}}Ask its owner for an invitation, or",
+    "package": "./internal/folkweave",
+    "run": "^TestRequestsToJoinAreOffUntilAnOwnerTurnsThemOn$"
+  }
+]
