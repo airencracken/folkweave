@@ -9,7 +9,7 @@ group who choose each other. Each installation has its own accounts and
 invite-only membership; owners can also let people ask to join. Members can see
 everything the group has posted.
 
-Current release: **[0.17.0](https://github.com/airencracken/folkweave/releases/tag/v0.17.0)**. [What's new](docs/release-notes.md)
+Current release: **[0.18.0](https://github.com/airencracken/folkweave/releases/tag/v0.18.0)**. [What's new](docs/release-notes.md)
 
 <br clear="right">
 
