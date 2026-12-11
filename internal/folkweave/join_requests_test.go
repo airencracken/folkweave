@@ -443,11 +443,11 @@ func TestPendingAccountsSignInOnlyToTheWaitingPage(t *testing.T) {
 	owner.signIn(t, "owner")
 	openRequests(t, owner)
 	_, r := requestToJoin(t, s, owner, "hopeful", "")
-	cookies, w := signInAt(t, app, "example.test", "hopeful", "the-wrong-password")
+	_, w := signInAt(t, app, "example.test", "hopeful", "the-wrong-password")
 	if w.Code != 422 || !strings.Contains(w.Body.String(), "That username and password did not match.") {
 		t.Fatal("a wrong password", w.Code)
 	}
-	cookies, w = signInAt(t, app, "example.test", "hopeful", requesterPassword)
+	cookies, w := signInAt(t, app, "example.test", "hopeful", requesterPassword)
 	if w.Code != 303 || w.Header().Get("Location") != "/ask/waiting" {
 		t.Fatal("a pending sign-in", w.Code, w.Header().Get("Location"))
 	}
@@ -640,8 +640,8 @@ func TestTheRequestFormRefusesAdversarialInput(t *testing.T) {
 		{"too long", askValues(strings.Repeat("a", 33), ""), 400, "lowercase letters"},
 		{"over 64 bytes", askValues(strings.Repeat("a", 65), ""), 400, "without spaces or invisible characters"},
 		{"space", askValues("two words", ""), 400, "without spaces"},
-		{"bidi override", askValues("abc‮def", ""), 400, "invisible characters"},
-		{"zero width", askValues("abc​def", ""), 400, "invisible characters"},
+		{"bidi override", askValues("abc\u202edef", ""), 400, "invisible characters"},
+		{"zero width", askValues("abc\u200bdef", ""), 400, "invisible characters"},
 		{"accented", askValues("café", ""), 400, "lowercase letters"},
 		{"control", askValues("abc\x00def", ""), 400, "invisible characters"},
 		{"short password", url.Values{"username": {"shortpw"}, "password": {"short"}, "confirm": {"short"}}, 400, "12"},
@@ -659,8 +659,8 @@ func TestTheRequestFormRefusesAdversarialInput(t *testing.T) {
 	}
 	// Bidirectional controls are taken out of the message, and markup is
 	// shown as text.
-	_, r := requestToJoin(t, s, owner, "hopeful", "hi ‮gnirts‬ <script>alert(1)</script>")
-	if strings.ContainsAny(r.Message, "‮‬") {
+	_, r := requestToJoin(t, s, owner, "hopeful", "hi \u202egnirts\u202c <script>alert(1)</script>")
+	if strings.ContainsAny(r.Message, "\u202e\u202c") {
 		t.Fatalf("bidi controls kept: %q", r.Message)
 	}
 	people := owner.request("GET", "/people", nil, nil).Body.String()
@@ -854,7 +854,7 @@ func TestRequestStateProperty(t *testing.T) {
 	rng := rand.New(rand.NewSource(7))
 	pending := map[int64]join.Request{}
 	members := map[int64]bool{1: true}
-	alphabet := []rune("abcxyz_09 ÉéשׁЖ‮​\n<>&\"'")
+	alphabet := []rune("abcxyz_09 ÉéשׁЖ\u202e\u200b\n<>&\"'")
 	for step := range 60 {
 		switch rng.Intn(5) {
 		case 0, 1:
@@ -970,7 +970,7 @@ func TestFreshInstallHasRequestsToJoin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer empty.Close()
+	defer func() { _ = empty.Close() }()
 	if mode, err := empty.SignupMode(testContext); err != nil || mode != join.ModeInviteOnly {
 		t.Fatal(mode, err)
 	}
@@ -1026,7 +1026,7 @@ func TestSchemaTwelveRollsBackOnConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	var version, columns int
 	if err := db.QueryRow("SELECT version FROM schema_version").Scan(&version); err != nil {
 		t.Fatal(err)

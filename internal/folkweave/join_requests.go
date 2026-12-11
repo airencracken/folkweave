@@ -65,7 +65,7 @@ func (j joinStore) Create(ctx context.Context, account join.NewAccount, limit in
 	if err != nil {
 		return join.Request{}, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	requested := account.Requested.UTC().Truncate(time.Second)
 	var waiting int
 	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM users WHERE join_nonce IS NOT NULL AND join_requested_at>?", requested.Add(-join.Lifetime).Unix()).Scan(&waiting); err != nil {
@@ -136,7 +136,7 @@ func (j joinStore) List(ctx context.Context, since time.Time) ([]join.Request, e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []join.Request{}
 	for rows.Next() {
 		r, err := scanRequest(rows)
@@ -216,7 +216,7 @@ func (s *Store) SetAskToJoin(ctx context.Context, actor int64, ask bool) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = requireUser(ctx, tx, actor, true); err != nil {
 		return err
 	}
@@ -235,7 +235,7 @@ func (s *Store) SetJoinLimits(ctx context.Context, actor int64, l join.Limits) e
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = requireUser(ctx, tx, actor, true); err != nil {
 		return err
 	}
@@ -253,7 +253,7 @@ FROM users u LEFT JOIN users a ON a.id=u.join_approved_by WHERE u.join_nonce IS 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := map[int64]join.Record{}
 	for rows.Next() {
 		var r join.Request
