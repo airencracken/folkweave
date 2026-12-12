@@ -122,8 +122,8 @@
   {
     "name": "invitation use limit is enforced",
     "file": "internal/folkweave/store.go",
-    "before": "AND uses<max_uses",
-    "after": "AND uses<=max_uses",
+    "before": "AND (expires_at=-1 OR expires_at>?) AND uses<max_uses",
+    "after": "AND (expires_at=-1 OR expires_at>?) AND uses<=max_uses",
     "package": "./internal/folkweave",
     "run": "^TestInvitationRedemptionAtomicAndConcurrent$"
   },
