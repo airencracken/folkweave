@@ -4,6 +4,17 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.19.0
+
+Reach Catch up, On this day, saved posts and replies from connected apps.
+Filter invitations to open links and page through older invitations.
+
+Press Ctrl K or Command K to open **Jump to**. With connected apps, type
+`@` to browse shortcuts or enter a search and choose its destination.
+Typing stays local. Only the app you choose receives the search.
+
+This release uses Comfylib 0.19.0. Back up the data directory before upgrading.
+
 ## 0.18.0
 
 Owners can let people ask to join. Folkweave stays invitation-only until an owner ticks **Let people ask to join** under **Settings**, in **Requests to join**; upgrading leaves it off. With it on, the sign-in and invitation pages link to **Ask to join**, where someone without an invitation chooses a username and password and writes a short message to the owners. Their account can do nothing until an owner approves it: signing in shows only a page saying the request is waiting, with buttons to sign out or withdraw it. It is never listed among members and can't read the timeline, posts, polls or profiles, and API keys never work for it. A count beside **Admin** shows owners how many requests wait, and **People** lists them with **Approve** and **Decline**. Approving makes an ordinary member and keeps a record on their People entry of their message and who approved them; declining deletes the account. Requests nobody answers are deleted after 30 days, and invitations still let people in at once. Owners can change how many requests may wait at once (50 by default) and how many one network may send an hour (5 by default). Folkweave sends no email about requests. See [who can join](../README.md#who-can-join).
