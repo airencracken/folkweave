@@ -14,7 +14,7 @@ import (
 )
 
 // Video clips are stored as uploaded: Folkweave never transcodes. It accepts
-// only WebM and MP4, recognised by their contents rather than their names, and
+// only WebM and MP4, recognized by their contents rather than their names, and
 // walks the whole container before keeping a byte. Metadata it can find is
 // overwritten in place, so offsets inside the file stay valid: WebM tags,
 // attachments, chapters, titles, track names, dates and the names of the

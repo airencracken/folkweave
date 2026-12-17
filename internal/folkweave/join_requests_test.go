@@ -1075,7 +1075,7 @@ func TestJoinKeyIsKeptInTheDataDirectory(t *testing.T) {
 	owner.signIn(t, "owner")
 	openRequests(t, owner)
 	requester, _ := requestToJoin(t, s, owner, "hopeful", "")
-	// A second app on the same data directory honours the same tickets.
+	// A second app on the same data directory honors the same tickets.
 	again, err := NewApp(s, Config{BaseURL: "http://example.test"})
 	if err != nil {
 		t.Fatal(err)

@@ -1,6 +1,6 @@
 [
   {
-    "name": "clips are recognised by their contents",
+    "name": "clips are recognized by their contents",
     "file": "internal/folkweave/clips.go",
     "before": "\tif brand == \"qt  \" {\n\t\treturn 0, 0, errClipFormat\n\t}",
     "after": "",

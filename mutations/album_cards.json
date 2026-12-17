@@ -1,6 +1,6 @@
 [
   {
-    "name": "only the configured Imvault host is recognised",
+    "name": "only the configured Imvault host is recognized",
     "file": "internal/folkweave/album_cards.go",
     "before": "!strings.EqualFold(u.Host, s.origin.Host)",
     "after": "false",

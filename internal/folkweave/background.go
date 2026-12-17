@@ -10,7 +10,7 @@ import (
 )
 
 // backgroundWork runs jobs off the request path: at most a few at once, with
-// a bounded number waiting, so a slow neighbour such as Imvault never holds
+// a bounded number waiting, so a slow neighbor such as Imvault never holds
 // up a member and a burst of posts cannot pile up unbounded goroutines.
 type backgroundWork struct {
 	ctx    context.Context

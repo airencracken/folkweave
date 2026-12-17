@@ -620,7 +620,7 @@ func TestFFmpegPosterWhenAvailable(t *testing.T) {
 			t.Fatal(name, config, err)
 		}
 	}
-	// A cancelled context stops ffmpeg.
+	// A canceled context stops ffmpeg.
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if _, err := maker(ctx, filepath.Join("testdata", "clip.webm"), "webm"); err == nil {

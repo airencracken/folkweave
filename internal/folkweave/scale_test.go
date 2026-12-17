@@ -61,7 +61,7 @@ func seedScale(t *testing.T, s *Store) scaleData {
 		exec("INSERT INTO users(username,password_hash,name,role,created_at) VALUES(?,?,?,'member',?)",
 			fmt.Sprintf("member%02d", i), string(hash), fmt.Sprintf("Member %02d", i), now.UnixMilli())
 	}
-	words := strings.Fields("lake garden supper birthday rain walk bread tomatoes school train sunday harbour kite cousins recipe autumn snow picnic market fiddle")
+	words := strings.Fields("lake garden supper birthday rain walk bread tomatoes school train sunday harbor kite cousins recipe autumn snow picnic market fiddle")
 	sentence := func(n int) string {
 		parts := make([]string, n)
 		for i := range parts {
@@ -268,7 +268,7 @@ func TestScale(t *testing.T) {
 		measureScale(t, s, log, sparse, "saved, one early post", "/saved"),
 		measureScale(t, s, log, owner, "catch up", "/catch-up"),
 		measureScale(t, s, log, owner, "on this day", "/on-this-day?day="+day),
-		measureScale(t, s, log, owner, "search text", "/search?q=harbour+kite"),
+		measureScale(t, s, log, owner, "search text", "/search?q=harbor+kite"),
 		measureScale(t, s, log, owner, "search author", "/search?author=Member+07"),
 		measureScale(t, s, log, owner, "search saved", "/search?q=lake&scope=saved"),
 		measureScale(t, s, log, owner, "replies inbox", "/replies"),

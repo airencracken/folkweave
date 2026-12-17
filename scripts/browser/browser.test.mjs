@@ -568,13 +568,13 @@ test('share a video clip that plays only when asked', async () => {
       await act(page.locator('#post-body'), 'fill', body);
       await act(page.getByText('Add video clips', { exact: true }), 'click');
       await act(page.locator('#clips'), 'setInputFiles', { name: 'pattern.webm', mimeType: 'video/webm', buffer: clip });
-      await act(page.getByLabel('Clip 1 description', { exact: true }), 'fill', 'Colour bars counting to one second');
+      await act(page.getByLabel('Clip 1 description', { exact: true }), 'fill', 'Color bars counting to one second');
       await act(page.getByRole('button', { name: 'Share', exact: true }), 'click');
       const post = page.locator('article').filter({ hasText: body });
       const video = post.locator('video');
       await video.waitFor();
       assert.equal(await video.getAttribute('preload'), 'none');
-      assert.equal(await video.getAttribute('aria-label'), 'Colour bars counting to one second');
+      assert.equal(await video.getAttribute('aria-label'), 'Color bars counting to one second');
       let reloaded;
       // Folkweave makes posters with ffmpeg when it is on the PATH. Without it
       // (the container images, the shared CI runner) clips simply have none.

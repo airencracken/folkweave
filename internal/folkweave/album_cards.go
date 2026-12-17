@@ -37,7 +37,7 @@ import (
 // copied, re-encoded, and served from Folkweave itself, so members' browsers
 // never contact Imvault and the content security policy stays same-origin.
 // The copy lasts no longer than the link: it is hidden once the link expires,
-// deleted by the next sweep, and dropped as soon as Imvault stops honouring it.
+// deleted by the next sweep, and dropped as soon as Imvault stops honoring it.
 const (
 	albumCardTimeout    = 5 * time.Second
 	albumSummaryLimit   = 64 << 10

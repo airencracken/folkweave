@@ -32,7 +32,7 @@ const (
 	// joinKeyFile signs waiting tickets. It lives in the data directory
 	// beside the database and is made on first start.
 	joinKeyFile = "join.key"
-	// joinViaForm is how a request that came through /ask is labelled.
+	// joinViaForm is how a request that came through /ask is labeled.
 	joinViaForm = "form"
 )
 

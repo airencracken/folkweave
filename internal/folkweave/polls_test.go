@@ -59,8 +59,8 @@ func TestParsePollChecksEveryField(t *testing.T) {
 	if poll, err := parsePoll(pollDraft{}, "UTC", now); poll != nil || err != nil {
 		t.Fatal("an empty draft became a poll", poll, err)
 	}
-	poll, err := parsePoll(pollDraft{Question: ok.Question, Choices: " Park \n\n Harbour\r\n", Closes: "2026-12-10T09:30", Multiple: true}, "Pacific/Auckland", now)
-	if err != nil || len(poll.Choices) != 2 || poll.Choices[1] != "Harbour" || !poll.Multiple {
+	poll, err := parsePoll(pollDraft{Question: ok.Question, Choices: " Park \n\n Harbor\r\n", Closes: "2026-12-10T09:30", Multiple: true}, "Pacific/Auckland", now)
+	if err != nil || len(poll.Choices) != 2 || poll.Choices[1] != "Harbor" || !poll.Multiple {
 		t.Fatal(poll, err)
 	}
 	if want := time.Date(2026, 12, 9, 20, 30, 0, 0, time.UTC); !poll.ClosesAt.Equal(want) {
@@ -426,7 +426,7 @@ func TestPollAPIContractAndRoutes(t *testing.T) {
 
 func TestPollSchemaAndAtomicVotes(t *testing.T) {
 	s, _, owner, alice := pollFixture(t)
-	id := sharePoll(t, owner, pollForm("Colour?", "Red\nBlue\nGreen", true))
+	id := sharePoll(t, owner, pollForm("Color?", "Red\nBlue\nGreen", true))
 	for name, statement := range map[string]string{
 		"eleventh choice":       "INSERT INTO poll_choices(post_id,position,label) VALUES(?,11,'x')",
 		"empty choice":          "INSERT INTO poll_choices(post_id,position,label) VALUES(?,4,'')",

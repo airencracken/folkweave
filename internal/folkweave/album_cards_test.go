@@ -489,7 +489,7 @@ func TestShareCodeRecognisesOnlyConfiguredAlbumLinks(t *testing.T) {
 	}
 	var none *albumSource
 	if _, _, ok := none.shareCode("https://photos.example.org/vault/s/" + code); ok {
-		t.Fatal("no Imvault recognised a link")
+		t.Fatal("no Imvault recognized a link")
 	}
 	if source, err := imvaultSource(`[{"id":"songstead","url":"https://music.example.org"}]`); err != nil || source != nil {
 		t.Fatal("an Apps menu without Imvault produced a source")
