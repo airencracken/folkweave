@@ -193,3 +193,16 @@ func TestShareRouteIsAbsentFromTheReadOnlyDemo(t *testing.T) {
 		t.Fatal("the demo offered sharing", code)
 	}
 }
+
+// The timeline opens on people's posts: the form waits behind one line, and
+// opens by itself only when it already holds something.
+func TestComposerOpensOnlyWithContent(t *testing.T) {
+	_, _, c := webFixture(t)
+	c.signIn(t, "owner")
+	for path, open := range map[string]bool{"/": false, "/share?text=Hello": true, "/share?url=javascript:alert(1)": true} {
+		body := c.request("GET", path, nil, nil).Body.String()
+		if strings.Count(body, `<details class="composer-box"`) != 1 || strings.Contains(body, `<details class="composer-box" x-ref="box" open>`) != open {
+			t.Errorf("%s: form open should be %v", path, open)
+		}
+	}
+}

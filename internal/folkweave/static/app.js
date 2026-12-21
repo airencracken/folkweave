@@ -10,6 +10,13 @@
         this.unload = event => { if (!this.clean && (this.body.trim() || this.photos.length)) { event.preventDefault(); event.returnValue = ''; } };
         env.addEventListener('beforeunload', this.unload);
       },
+      // Opening the form puts the cursor in it, in the same tap.
+      write(event) {
+        if (this.$refs.box.open) return;
+        event.preventDefault();
+        this.$refs.box.open = true;
+        this.$refs.body.focus();
+      },
       choose(event) {
         const input = event.target, data = input.dataset || {};
         const limit = Number(data.maxBytes) || 5242880, label = data.maxLabel || '5 MiB';

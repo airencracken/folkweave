@@ -4,6 +4,19 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## 0.20.0
+
+The timeline opens on people's posts. **Something to share?** is one line
+that opens into the full form when you choose it, and opens by itself when a
+shared link has filled it in.
+
+On a phone, the header is one row with the name, **Jump to** and **Account**
+over a second row of links you swipe. It used to take up to a third of the
+screen. Wide screens look the same.
+
+This release uses Comfylib 0.20.0. Back up the data directory before upgrading.
+The database schema is unchanged.
+
 ## 0.19.0
 
 Reach Catch up, On this day, saved posts and replies from connected apps.

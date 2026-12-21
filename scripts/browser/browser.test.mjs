@@ -273,7 +273,7 @@ for (const javascript of [true, false]) {
       const image = await response.body();
       const body = `Ten photos with JavaScript ${javascript ? 'on' : 'off'}.`;
       const description = 'The last photo in the gallery';
-      await page.locator('#post-body').fill(body);
+      await act(page.locator('#post-body'), 'fill', body);
       const photos = Array.from({ length: 10 }, (_, i) => ({ name: `photo-${i + 1}.jpg`, mimeType: 'image/jpeg', buffer: image }));
       await page.locator('#photos').setInputFiles(photos);
       if (javascript) {
@@ -493,6 +493,7 @@ test('members can post an event and RSVP without JavaScript', async () => {
   try {
     const page = await context.newPage();
     await page.goto(origin);
+    await page.locator('.composer-box > summary').click();
     await page.getByText('Add an event', {exact:true}).click();
     await page.getByLabel('Event name', {exact:true}).fill('Radio club picnic');
     await page.getByLabel('Place', {exact:true}).fill('City park');

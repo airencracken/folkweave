@@ -73,7 +73,11 @@ details p { margin-top: 10px; }
 
 /* Composer */
 .composer { padding: 24px; border-top: 3px solid var(--gold); }
-.composer-label { margin: 0 0 12px; font-size: var(--comfy-text-base); }
+.composer-box > summary { display: flex; align-items: center; min-height: 44px; margin: -12px 0; color: var(--comfy-muted); font-weight: 650; cursor: pointer; list-style: none; }
+.composer-box > summary::-webkit-details-marker { display: none; }
+.composer-box > summary::after { content: '+'; margin-left: auto; font-size: var(--comfy-text-xl); font-weight: 400; }
+.composer-box[open] > summary { margin-bottom: 6px; }
+.composer-box[open] > summary::after { content: '\2212'; }
 .composer textarea { min-height: 96px; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .composer textarea:focus { outline-offset: 7px; }
 .file-label { margin-top: 12px; font-size: var(--comfy-text-sm); }

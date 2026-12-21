@@ -118,5 +118,13 @@
     "after": "",
     "package": "./internal/folkweave",
     "run": "^TestShareRouteFillsTheComposerOnly$"
+  },
+  {
+    "name": "a filled-in form opens",
+    "file": "internal/folkweave/templates/pages.html",
+    "before": "{{if or .Body .Notice .Error}} open{{end}}",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestComposerOpensOnlyWithContent$"
   }
 ]

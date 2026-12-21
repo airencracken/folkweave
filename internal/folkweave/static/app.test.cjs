@@ -45,3 +45,15 @@ test('the server-rendered photo count sets the selection boundary', () => {
     assert.equal(model.photos.length, limit);
   }
 });
+
+test('opening the form puts the cursor in it once', () => {
+  const { composer } = require('./app.js');
+  const model = composer({});
+  let focused = 0, prevented = 0;
+  model.$refs = { box: { open: false }, body: { focus: () => { focused++; } } };
+  const event = { preventDefault: () => { prevented++; } };
+  model.write(event);
+  assert.equal(model.$refs.box.open, true);
+  model.write(event); // the next press closes it, as the browser does
+  assert.deepEqual([focused, prevented], [1, 1]);
+});
