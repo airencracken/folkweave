@@ -15,6 +15,10 @@ The key is shown once; Folkweave keeps only a digest. Send it as:
 Authorization: Bearer fwk_<12 characters>_<32 characters>
 ```
 
+To connect Overlook, press **Connect** in Overlook instead. Folkweave shows
+who is asking, asks for your password under the same limit, and gives Overlook
+its own read-only key. See [connecting Overlook](suite.md#connecting-overlook).
+
 Folkweave's API only reads, so a key has one permission:
 
 | Permission | Scope | Allows |

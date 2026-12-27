@@ -103,6 +103,20 @@ func (a *App) signIn(w http.ResponseWriter, r *http.Request, id int64) {
 	a.cookie(w, "form", "", -1)
 	a.redirect(w, r, "/")
 }
+
+// afterSignIn is where somebody who has just signed in was going. Every
+// sign-in, second factors and community accounts included, finishes on the
+// timeline, which asks here. A share draft goes first; a waiting connection
+// opens on the next visit to the timeline.
+func (a *App) afterSignIn(w http.ResponseWriter, r *http.Request) string {
+	if _, err := r.Cookie(a.cookieName("share")); err == nil {
+		a.cookie(w, "share", "", -1)
+		if target, ok := a.shareReturn(r); ok {
+			return target
+		}
+	}
+	return a.connect.AfterSignIn(r, "/")
+}
 func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(a.cookieName("session")); err == nil {
 		if err = a.store.DeleteSession(r.Context(), token.Hash(cookie.Value)); err != nil {
@@ -118,12 +132,9 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) timeline(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/" && state(r).User != nil && r.Header.Get("HX-Request") != "true" {
-		if _, err := r.Cookie(a.cookieName("share")); err == nil {
-			a.cookie(w, "share", "", -1)
-			if target, ok := a.shareReturn(r); ok {
-				a.redirect(w, r, target)
-				return
-			}
+		if target := a.afterSignIn(w, r); target != "/" {
+			a.redirect(w, r, target)
+			return
 		}
 	}
 	p, err := a.timelineContent(r, r.URL.Path == "/saved", r.URL.Query().Get("before"))

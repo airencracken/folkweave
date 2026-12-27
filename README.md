@@ -96,6 +96,7 @@ before you invite anyone.
 - Create read-only API keys for their own tools, such as a dashboard widget,
   under **Account**, in **API keys**, by entering their current password. See
   the [API](docs/api.md).
+- Connect Overlook by pressing **Connect** there, without copying a key.
 
 The timeline is newest first and has an end. Posting, replying, and every
 other form work without JavaScript.

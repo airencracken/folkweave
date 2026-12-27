@@ -87,6 +87,27 @@ GET <FOLKWEAVE_BASE_URL>/share?text=<words>&url=<link>
   from the request is logged.
 - The read-only demo has no `/share` page.
 
+## Connecting Overlook
+
+A member connects Overlook by pressing **Connect** there. The browser opens
+`/connect` on Folkweave, where the member checks who is asking and enters
+their password. Overlook's server then gets a read-only key, which never
+reaches the browser.
+
+- Overlook must reach Folkweave at `FOLKWEAVE_BASE_URL`. Requests for any
+  other host are refused, as everywhere in Folkweave. The address must use
+  HTTPS, or HTTP on the same machine.
+- `/connect/about`, `/connect/token` and `/connect/end` are called by
+  Overlook's server, with no session. A proxy that asks for its own sign-in
+  must let them through.
+- The key is listed under **Account**, in **API keys**, as
+  `Overlook (home.example.org)`. It counts toward the member's 10 keys and
+  stops working when revoked there, when the member is suspended, or when an
+  owner resets their password.
+- Someone signed out signs in first, then returns to the same page. A waiting
+  share draft opens before it.
+- The read-only demo has no `/connect` page.
+
 ## Community sign-in
 
 Register Folkweave with an OpenID Connect provider, using the callback

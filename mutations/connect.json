@@ -1,0 +1,98 @@
+[
+  {
+    "name": "connection keys end only with their whole secret",
+    "file": "internal/folkweave/connect.go",
+    "before": "\"DELETE FROM api_keys WHERE prefix=? AND hash=?\", prefix, token.Hash(presented)",
+    "after": "\"DELETE FROM api_keys WHERE prefix=?\", prefix",
+    "package": "./internal/folkweave",
+    "run": "^TestEndingAKeyNeedsItsWholeSecret$"
+  },
+  {
+    "name": "a full set of keys blocks a connection",
+    "file": "internal/folkweave/connect.go",
+    "before": "if held >= maxAPIKeys {",
+    "after": "if held > maxAPIKeys {",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectIsBlockedAtTheKeyLimit$"
+  },
+  {
+    "name": "the key limit holds at the exchange",
+    "file": "internal/folkweave/connect.go",
+    "before": "case errors.Is(err, errTooManyKeys):",
+    "after": "case false:",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectIsBlockedAtTheKeyLimit$"
+  },
+  {
+    "name": "suspension after approval is a refusal",
+    "file": "internal/folkweave/connect.go",
+    "before": "case errors.Is(err, ErrForbidden):",
+    "after": "case false:",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectRefusesAccountsThatLostAccess$"
+  },
+  {
+    "name": "waiting accounts get a refusal, not a key",
+    "file": "internal/folkweave/connect.go",
+    "before": "\tif errors.Is(err, sql.ErrNoRows) {\n\t\treturn \"\", \"\", unavailable",
+    "after": "\tif errors.Is(err, sql.ErrNoRows) && false {\n\t\treturn \"\", \"\", unavailable",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectRefusesAccountsThatLostAccess$"
+  },
+  {
+    "name": "a wrong password stops a connection",
+    "file": "internal/folkweave/connect.go",
+    "before": "\tcase errors.Is(err, errKeyPassword):\n\t\treturn connect.Problem(\"Enter your current password to connect.\")",
+    "after": "\tcase errors.Is(err, errKeyPassword):\n\t\treturn nil",
+    "package": "./internal/folkweave",
+    "run": "^TestAppServesConnect$"
+  },
+  {
+    "name": "the password limit stops a connection",
+    "file": "internal/folkweave/connect.go",
+    "before": "\t\treturn connect.Problem(tooManyAttemptsMessage)",
+    "after": "\t\treturn nil",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectSharesThePasswordLimit$"
+  },
+  {
+    "name": "wrong connection passwords are counted",
+    "file": "internal/folkweave/api_keys.go",
+    "before": "\t\ta.keyPasswords.allow(attemptKey)\n",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectSharesThePasswordLimit$"
+  },
+  {
+    "name": "the approval form token is checked",
+    "file": "internal/folkweave/connect.go",
+    "before": "return len(r.PostForm[\"csrf\"]) == 1 && token.Equal(r.PostForm.Get(\"csrf\"), state(r).CSRF)",
+    "after": "return true",
+    "package": "./internal/folkweave",
+    "run": "^TestAppServesConnect$"
+  },
+  {
+    "name": "connect cookies follow the HTTPS setting",
+    "file": "internal/folkweave/connect.go",
+    "before": "return a.base.Scheme == \"https\"",
+    "after": "return false",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectCookieIsSecureOverHTTPS$"
+  },
+  {
+    "name": "sign-in returns to the approval page",
+    "file": "internal/folkweave/handlers.go",
+    "before": "return a.connect.AfterSignIn(r, \"/\")",
+    "after": "return \"/\"",
+    "package": "./internal/folkweave",
+    "run": "^TestSigningInReturnsToTheApprovalPage$"
+  },
+  {
+    "name": "connect submissions skip only the app's form check",
+    "file": "internal/folkweave/web.go",
+    "before": "if r.Method == \"POST\" && !a.connect.Handles(r) {",
+    "after": "if false {",
+    "package": "./internal/folkweave",
+    "run": "^TestOnlyConnectSkipsTheFormCheck$"
+  }
+]

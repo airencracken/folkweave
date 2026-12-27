@@ -36,7 +36,16 @@ const (
 
 var apiBearer = apiscope.Bearer{Shape: apiscope.Prefixed(apiKeyScheme)}
 
-var errTooManyKeys = errors.New("too many API keys")
+var (
+	errTooManyKeys      = errors.New("too many API keys")
+	errKeyPassword      = errors.New("wrong password for an API key")
+	errKeyPasswordLimit = errors.New("too many wrong passwords for an API key")
+)
+
+const (
+	tooManyKeysMessage     = "You have 10 keys already. Revoke one you no longer use first."
+	tooManyAttemptsMessage = "Too many attempts. Try again in 15 minutes."
+)
 
 // APIKey is a key as listed to its owner. The secret is never stored.
 type APIKey struct {
@@ -231,27 +240,40 @@ func (a *App) apiKeys(w http.ResponseWriter, r *http.Request) {
 	a.apiKeysPage(w, r, http.StatusOK, Page{})
 }
 
-func (a *App) createAPIKey(w http.ResponseWriter, r *http.Request) {
-	name := r.PostForm.Get("name")
-	// A key reads the group as its member until it is revoked, so making
-	// one asks for the current password, as two-factor changes do. Wrong
-	// passwords are limited per member, so a borrowed session can't guess.
+// checkKeyPassword checks the signed-in member's current password before a
+// key is made. A key reads the group as its member until it is revoked, so
+// making one asks for the password, as two-factor changes do. Wrong
+// passwords are limited per member, so a borrowed session can't guess.
+func (a *App) checkKeyPassword(r *http.Request, plain string) error {
 	attemptKey := "api-key-password:" + strconv.FormatInt(state(r).User.ID, 10)
 	if a.keyPasswords.limited(attemptKey) {
 		a.countSecurity(r, analytics.RecordRateLimited)
-		w.Header().Set("Retry-After", "900")
-		a.problems.Write(w, r, http.StatusTooManyRequests, "Too many attempts. Try again in 15 minutes.", nil)
-		return
+		return errKeyPasswordLimit
 	}
 	_, hash, err := a.store.Credentials(r.Context(), state(r).User.Username)
 	if err != nil {
-		a.fail(w, r, err)
-		return
+		return err
 	}
-	plain := r.PostForm.Get("password")
 	if !passwords.Fits(plain) || bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain)) != nil {
 		a.keyPasswords.allow(attemptKey)
+		return errKeyPassword
+	}
+	return nil
+}
+
+func (a *App) createAPIKey(w http.ResponseWriter, r *http.Request) {
+	name := r.PostForm.Get("name")
+	err := a.checkKeyPassword(r, r.PostForm.Get("password"))
+	switch {
+	case errors.Is(err, errKeyPasswordLimit):
+		w.Header().Set("Retry-After", "900")
+		a.problems.Write(w, r, http.StatusTooManyRequests, tooManyAttemptsMessage, nil)
+		return
+	case errors.Is(err, errKeyPassword):
 		a.apiKeysPage(w, r, http.StatusUnprocessableEntity, Page{Name: name, Error: "Enter your current password to create a key."})
+		return
+	case err != nil:
+		a.fail(w, r, err)
 		return
 	}
 	grant, err := Scopes.Grant(r.PostForm["scope"]...)
@@ -262,7 +284,7 @@ func (a *App) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	full, err := a.store.CreateAPIKey(r.Context(), state(r).User.ID, name, grant, time.Now())
 	switch {
 	case errors.Is(err, errTooManyKeys):
-		a.apiKeysPage(w, r, http.StatusUnprocessableEntity, Page{Name: name, Error: "You have 10 keys already. Revoke one you no longer use first."})
+		a.apiKeysPage(w, r, http.StatusUnprocessableEntity, Page{Name: name, Error: tooManyKeysMessage})
 		return
 	case errors.Is(err, ErrInvalid):
 		a.apiKeysPage(w, r, http.StatusUnprocessableEntity, Page{Name: name, Error: "Name the key in up to 80 characters, such as the device or app that uses it."})

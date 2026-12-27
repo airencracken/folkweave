@@ -4,6 +4,20 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
+## Unreleased
+
+Connect Overlook to Folkweave from Overlook itself. Press **Connect** there,
+check what it will be able to read, and enter your Folkweave password. There
+is no key to copy. If you are signed out, you sign in first and come back to
+the same page.
+
+The connection is a read-only API key named after Overlook's address, and
+counts toward your 10 keys. End it from Overlook, or revoke the key under
+**Account**, in **API keys**.
+
+Connecting needs a Comfylib release with `connect`. The database schema is
+unchanged.
+
 ## 0.20.0
 
 The timeline opens on people's posts. **Something to share?** is one line

@@ -32,6 +32,7 @@ import (
 
 	"github.com/airencracken/comfylib/autobackup"
 	"github.com/airencracken/comfylib/clientip"
+	"github.com/airencracken/comfylib/connect"
 	"github.com/airencracken/comfylib/token"
 	"github.com/airencracken/comfylib/ui"
 	"golang.org/x/crypto/bcrypt"
@@ -75,6 +76,9 @@ type App struct {
 	// demo.
 	requests  *join.Requests
 	joinPages *join.Pages
+	// connect lets Overlook ask for a read-only key; nil in the read-only
+	// demo.
+	connect *connect.Provider
 	// clock, when set, replaces time.Now for requests to join.
 	clock func() time.Time
 }
@@ -231,6 +235,11 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	}
 	mux.Handle(askPrefix, a.joinPages)
 	mux.Handle(askPrefix+"/", a.joinPages)
+	if err = a.setupConnect(); err != nil {
+		return nil, err
+	}
+	mux.Handle(connect.Path, a.connect)
+	mux.Handle(connect.Path+"/", a.connect)
 	mux.HandleFunc("GET /login", a.loginForm)
 	mux.HandleFunc("POST /login", a.login)
 	mux.HandleFunc("GET /join", a.joinForm)
@@ -400,7 +409,9 @@ func (a *App) middleware(next http.Handler) http.Handler {
 			ctx = apiscope.WithGrant(ctx, grant)
 		}
 		r = r.WithContext(ctx)
-		if r.Method == "POST" {
+		// The connect routes read and check their own submissions: a server
+		// calls some of them, with no session or form.
+		if r.Method == "POST" && !a.connect.Handles(r) {
 			limit := int64(256 << 10)
 			if askPath(r.URL.Path) {
 				// The request pages take at most join's own 16 KiB.

@@ -90,8 +90,8 @@
   {
     "name": "the timeline returns to the share once",
     "file": "internal/folkweave/handlers.go",
-    "before": "\t\t\ta.cookie(w, \"share\", \"\", -1)\n\t\t\tif target, ok := a.shareReturn(r); ok {",
-    "after": "\t\t\tif target, ok := a.shareReturn(r); ok {",
+    "before": "\t\ta.cookie(w, \"share\", \"\", -1)\n\t\tif target, ok := a.shareReturn(r); ok {",
+    "after": "\t\tif target, ok := a.shareReturn(r); ok {",
     "package": "./internal/folkweave",
     "run": "^TestShareSignsInFirstAndComesBack$"
   },

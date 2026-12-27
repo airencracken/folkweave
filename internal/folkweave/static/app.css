@@ -268,3 +268,6 @@ details p { margin-top: 10px; }
 .album-card-text { display: grid; gap: .25rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .album-card-text strong { font-size: var(--comfy-text-base); }
 @media (max-width: 30rem) { .album-card { grid-template-columns: 1fr; } }
+
+/* Connecting Overlook: Cancel is the quieter button. */
+.comfy-connect-actions .button:not(.primary) { background: transparent; color: var(--comfy-accent); border-color: var(--comfy-border); }
