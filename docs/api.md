@@ -60,6 +60,7 @@ answers 404, as it does when signed out.
 | GET | `/api/v1/posts/ID` | A post and up to 500 replies, oldest first |
 | GET | `/api/v1/timeline` | A short summary of the 5 newest posts, for widgets |
 | GET | `/api/v1/timeline?limit=N` | The same, for 1 to 20 posts |
+| GET | `/api/v1/for-you` | Replies waiting for you, newest first |
 | GET | `/photos/ID` | A photo as JPEG |
 | GET | `/account/export` | Your ZIP archive |
 
@@ -124,6 +125,32 @@ nothing that `/api/v1/posts` doesn't, in a smaller shape:
   photo; fetch `path` or the 320-pixel `thumbnail` with the same key.
 - `posts` is always an array, empty for a new group. `limit` must be a plain
   number from 1 to 20, given once; any other parameter answers 400.
+
+## Replies waiting for you
+
+`GET /api/v1/for-you` lists replies on your posts, and in discussions you
+follow, that you have not dealt with. Overlook shows them on its Today page.
+
+```json
+{
+  "items": [
+    {"kind": "reply", "id": 31, "page_id": 42, "from": "Alice",
+     "text": "Shall we take her on Sunday?", "about": "Gran is home from the hospital.",
+     "at": "2026-12-28T10:15:00Z"}
+  ],
+  "more": false
+}
+```
+
+- `kind` is `reply` on your own post, or `followed` in a discussion you follow.
+  The reply is at `/posts/PAGE_ID#reply-ID`.
+- `text` is at most 280 characters of the reply and `about` at most 120 of the
+  post, each one line of plain text. Escape them before showing them in a page.
+- A reply leaves the list when you mark Replies seen or answer after it in the
+  same discussion. After 14 days it stays only on the Replies page. Reading
+  this list marks nothing as seen.
+- `limit` is a plain number from 1 to 20, given once; without it you get up to
+  10. `more` says that others are waiting. Any other parameter answers 400.
 
 `saved` shows only your own saved state. Responses never include password
 hashes, session or invitation secrets, or photo bytes. An export holds only

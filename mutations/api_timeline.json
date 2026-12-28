@@ -34,7 +34,7 @@
   {
     "name": "the limit has a ceiling",
     "file": "internal/folkweave/api_timeline.go",
-    "before": "n < 1 || n > timelineMax",
+    "before": "n < 1 || n > most",
     "after": "n < 1",
     "package": "./internal/folkweave",
     "run": "^TestTimelineRefusesOddQueries$"

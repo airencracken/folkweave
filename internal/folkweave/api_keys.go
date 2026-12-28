@@ -24,7 +24,7 @@ import (
 // shared scope package so keys work like every other Comfyware app's, and so
 // a later scope can't be granted to existing keys by accident.
 var Scopes = apiscope.MustDeclare(
-	apiscope.Scope{Name: "read", Label: "Read", Description: "See the timeline, posts, replies, photos and clips you can see when signed in. Cannot post, reply, vote or change anything."},
+	apiscope.Scope{Name: "read", Label: "Read", Description: "See the timeline, posts, replies, photos and clips you can see when signed in, and which replies to you are waiting. Cannot post, reply, vote or change anything."},
 )
 
 const (
@@ -194,6 +194,7 @@ func (a *App) newAPIRouter() *apiscope.Router {
 			a.problems.Write(w, r, refusal.Status, refusal.Message, nil)
 		},
 	}
+	api.HandleFunc("GET /api/v1/for-you", "read", a.apiForYou)
 	api.HandleFunc("GET /api/v1/me", "read", a.apiMe)
 	api.HandleFunc("GET /api/v1/posts", "read", a.apiPosts)
 	api.HandleFunc("GET /api/v1/posts/{id}", "read", a.apiPost)

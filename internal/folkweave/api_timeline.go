@@ -83,13 +83,14 @@ func excerpt(text string, limit int) string {
 	return strings.TrimRight(cut, " ") + "…"
 }
 
-func timelineLimit(q url.Values) (int, bool) {
+// queryLimit reads limit from q, or takes fallback without one.
+func queryLimit(q url.Values, fallback, most int) (int, bool) {
 	values, ok := q["limit"]
 	if !ok {
-		return timelineDefault, true
+		return fallback, true
 	}
 	n, err := strconv.Atoi(values[0])
-	if len(values) != 1 || err != nil || n < 1 || n > timelineMax || strconv.Itoa(n) != values[0] {
+	if len(values) != 1 || err != nil || n < 1 || n > most || strconv.Itoa(n) != values[0] {
 		return 0, false
 	}
 	return n, true
@@ -97,7 +98,7 @@ func timelineLimit(q url.Values) (int, bool) {
 
 func (a *App) apiTimeline(w http.ResponseWriter, r *http.Request) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
-	limit, ok := timelineLimit(q)
+	limit, ok := queryLimit(q, timelineDefault, timelineMax)
 	if err != nil || !ok {
 		a.problems.Write(w, r, http.StatusBadRequest, "Choose a limit from 1 to 20.", nil)
 		return

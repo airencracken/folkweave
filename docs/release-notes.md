@@ -15,6 +15,12 @@ The connection is a read-only API key named after Overlook's address, and
 counts toward your 10 keys. End it from Overlook, or revoke the key under
 **Account**, in **API keys**.
 
+Overlook's Today page can now show the replies waiting for you: who wrote
+them, what they said, and a link to each. A reply leaves Today when you mark
+**Replies** seen or answer it. Looking at Today marks nothing. Programs can read
+the same list at [`GET /api/v1/for-you`](api.md#replies-waiting-for-you), with
+the Read permission.
+
 Connecting needs HTTPS, or both apps on the same machine. `FOLKWEAVE_HOME_HTTP=true`
 also allows plain HTTP at private IP addresses, unencrypted, and can list names
 and other ranges; it is off by default. See [plain HTTP on a home network](suite.md#plain-http-on-a-home-network).

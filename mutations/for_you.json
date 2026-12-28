@@ -1,0 +1,98 @@
+[
+  {
+    "name": "a seen reply no longer waits",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": " AND r.id>progress.seen AND r.created_at",
+    "after": " AND r.created_at",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "an answered reply no longer waits",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "answer.id>r.id)",
+    "after": "answer.id>r.id AND 0)",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "only a later answer counts",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "answer.id>r.id)",
+    "after": "answer.id>0)",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "somebody else's answer does not count",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "answer.post_id=r.post_id AND answer.user_id=?",
+    "after": "answer.post_id=r.post_id AND answer.user_id<>-?",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouProperty$"
+  },
+  {
+    "name": "a waiting reply grows old",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "r.created_at>=?",
+    "after": "r.created_at>=0*?",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "your own reply never waits",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "WHERE r.user_id<>?",
+    "after": "WHERE r.user_id<>-?",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouProperty$"
+  },
+  {
+    "name": "a followed discussion starts at the follow",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "r.id>f.after_reply_id",
+    "after": "r.id>0*f.after_reply_id",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouContract$"
+  },
+  {
+    "name": "a reply on your own post says so",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "if own {",
+    "after": "if !own {",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouContract$"
+  },
+  {
+    "name": "waiting replies say when there are more",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "len(page.Items) > limit;",
+    "after": "len(page.Items) >= limit;",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouContract$"
+  },
+  {
+    "name": "waiting replies are cut to an excerpt",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": "excerpt(body, timelineExcerpt)",
+    "after": "excerpt(body, 100*timelineExcerpt)",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouContract$"
+  },
+  {
+    "name": "the for-you route takes only a limit",
+    "file": "internal/folkweave/api_for_you.go",
+    "before": " || len(q) > 1 || (len(q) == 1 && !q.Has(\"limit\"))",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouContract$"
+  },
+  {
+    "name": "waiting replies are only the key owner's",
+    "file": "internal/folkweave/reply_inbox.go",
+    "before": "SELECT id,0 FROM posts WHERE user_id=?",
+    "after": "SELECT id,0 FROM posts WHERE user_id<>-?",
+    "package": "./internal/folkweave",
+    "run": "^TestForYouStaysWithItsMember$"
+  }
+]

@@ -27,9 +27,10 @@ type replyInboxPage struct {
 	OnlyNew     bool
 }
 
-func (s *Store) replyInbox(ctx context.Context, user, before int64, onlyNew bool) (replyInboxPage, error) {
-	page := replyInboxPage{OnlyNew: onlyNew}
-	rows, err := s.db.QueryContext(ctx, `
+// followedReplies names the discussions a member follows, their own posts
+// first among them, and how far they have marked Replies seen. It takes the
+// member four times.
+const followedReplies = `
 WITH following(post_id,after_reply_id) AS (
  SELECT id,0 FROM posts WHERE user_id=?
  UNION ALL
@@ -37,7 +38,11 @@ WITH following(post_id,after_reply_id) AS (
  WHERE f.user_id=? AND p.user_id<>?
 ), progress AS (
  SELECT coalesce((SELECT seen_reply_id FROM reader_progress WHERE user_id=?),0) AS seen
-)
+)`
+
+func (s *Store) replyInbox(ctx context.Context, user, before int64, onlyNew bool) (replyInboxPage, error) {
+	page := replyInboxPage{OnlyNew: onlyNew}
+	rows, err := s.db.QueryContext(ctx, followedReplies+`
 SELECT r.id,r.post_id,u.id,u.name,author.name,
  CASE WHEN length(r.body)>240 THEN substr(r.body,1,240)||'…' ELSE r.body END,
  r.created_at,r.id>progress.seen
