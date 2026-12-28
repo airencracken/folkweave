@@ -96,7 +96,8 @@ reaches the browser.
 
 - Overlook must reach Folkweave at `FOLKWEAVE_BASE_URL`. Requests for any
   other host are refused, as everywhere in Folkweave. The address must use
-  HTTPS, or HTTP on the same machine.
+  HTTPS, or HTTP on the same machine, unless you allow
+  [plain HTTP on a home network](#plain-http-on-a-home-network).
 - `/connect/about`, `/connect/token` and `/connect/end` are called by
   Overlook's server, with no session. A proxy that asks for its own sign-in
   must let them through.
@@ -108,6 +109,20 @@ reaches the browser.
 - Someone signed out signs in first, then returns to the same page. A waiting
   share draft opens before it.
 - The read-only demo has no `/connect` page.
+
+## Plain HTTP on a home network
+
+If you only use Folkweave at home and have no HTTPS, `FOLKWEAVE_HOME_HTTP=true` lets it
+connect to Overlook over plain HTTP at a private IP address, such as
+`http://192.168.1.20:8084`. Set `OVERLOOK_HOME_HTTP=true` on Overlook too.
+
+Nothing sent this way is encrypted: other devices on your network could read
+passwords and keys. Leave it off if you don't trust every device on the
+network, or if Folkweave can be reached from the internet.
+
+To use a name, or an address outside the private ranges, list it instead of
+`true`: `FOLKWEAVE_HOME_HTTP="nas.local,100.64.0.0/10"`. Private addresses still
+work. A name keeps working when your router gives the machine another number.
 
 ## Community sign-in
 

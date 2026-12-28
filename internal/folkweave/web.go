@@ -45,6 +45,9 @@ type Config struct {
 	Version        string
 	BaseURL        string
 	TrustedProxies string
+	// PlainHTTP is FOLKWEAVE_HOME_HTTP: whether Overlook may connect without
+	// HTTPS on the home network.
+	PlainHTTP connect.PlainHTTP
 }
 type App struct {
 	factor    *twofactor.HTTP
@@ -340,7 +343,9 @@ func (a *App) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		// Forms need their origin: no-referrer hides it, and over plain HTTP the
+		// cross-origin check then has nothing to go by. Other sites still learn nothing.
+		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")

@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/airencracken/comfylib/autobackup"
+	"github.com/airencracken/comfylib/connect"
 	"github.com/airencracken/comfylib/password"
 	"github.com/airencracken/comfylib/privdrop"
 	"github.com/airencracken/comfylib/svcconfig"
@@ -25,7 +26,7 @@ import (
 var version = "0.20.0"
 
 var instanceCommands = map[string]bool{"setup": true, "init": true, "create-owner": true, "set-password": true, "backup": true, "restore": true}
-var serviceSettings = []string{"FOLKWEAVE_LISTEN", "FOLKWEAVE_BASE_URL", "FOLKWEAVE_TRUSTED_PROXIES", "FOLKWEAVE_BACKUP_INTERVAL", "FOLKWEAVE_BACKUP_KEEP", "FOLKWEAVE_BACKUP_MAX_BYTES", "FOLKWEAVE_BACKUP_COPY_MAX_BYTES"}
+var serviceSettings = []string{"FOLKWEAVE_LISTEN", "FOLKWEAVE_BASE_URL", "FOLKWEAVE_TRUSTED_PROXIES", "FOLKWEAVE_HOME_HTTP", "FOLKWEAVE_BACKUP_INTERVAL", "FOLKWEAVE_BACKUP_KEEP", "FOLKWEAVE_BACKUP_MAX_BYTES", "FOLKWEAVE_BACKUP_COPY_MAX_BYTES"}
 
 func main() {
 	paths := svcconfig.Detect("folkweave", "/var/lib/folkweave")
@@ -220,10 +221,14 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 			return err
 		}
 		defer listener.Close()
+		plain, err := connect.ParsePlainHTTP("folkweave", setting("FOLKWEAVE_HOME_HTTP", ""))
+		if err != nil {
+			return err
+		}
 		if *base == "" {
 			*base = "http://" + listener.Addr().String()
 		}
-		app, err := folkweave.NewApp(store, folkweave.Config{Version: version, BaseURL: *base, TrustedProxies: *trusted})
+		app, err := folkweave.NewApp(store, folkweave.Config{Version: version, BaseURL: *base, TrustedProxies: *trusted, PlainHTTP: plain})
 		if err != nil {
 			return err
 		}

@@ -510,3 +510,27 @@ func TestReadOnlyDemoHasNoConnect(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectOnAHomeNetwork(t *testing.T) {
+	for mode, allowed := range map[connect.PlainHTTP]bool{connect.ThisMachine: false, connect.HomeNetwork: true} {
+		s := testStore(t)
+		var app *App
+		running := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { app.ServeHTTP(w, r) }))
+		t.Cleanup(running.Close)
+		var err error
+		if app, err = NewApp(s, Config{BaseURL: running.URL, PlainHTTP: mode}); err != nil {
+			t.Fatal(err)
+		}
+		jar, err := cookiejar.New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		origin, _ := url.Parse(running.URL)
+		session, err := s.NewSession(testContext, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		jar.SetCookies(origin, []*http.Cookie{{Name: app.cookieName("session"), Value: session}})
+		connecttest.CheckHome(t, connecttest.App{ID: "folkweave", SignIn: "/login", URL: running.URL, Member: &http.Client{Jar: jar}}, allowed)
+	}
+}

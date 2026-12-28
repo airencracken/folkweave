@@ -305,3 +305,11 @@ func TestSetPasswordRevokesAPIKeys(t *testing.T) {
 		t.Fatal("set-password accepted an unknown member")
 	}
 }
+
+func TestHomeHTTPRefusesTypingMistakes(t *testing.T) {
+	t.Setenv("FOLKWEAVE_HOME_HTTP", "yes")
+	err := run(context.Background(), []string{"demo", "--listen", "127.0.0.1:0"}, strings.NewReader(""), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "FOLKWEAVE_HOME_HTTP") {
+		t.Fatal(err)
+	}
+}

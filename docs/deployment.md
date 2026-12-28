@@ -41,6 +41,7 @@ restart the service. Write every value as `KEY="value"`, numbers included; no
 | `FOLKWEAVE_LISTEN` | `127.0.0.1:8084` |
 | `FOLKWEAVE_BASE_URL` | The listen address over HTTP |
 | `FOLKWEAVE_TRUSTED_PROXIES` | None |
+| `FOLKWEAVE_HOME_HTTP` | `false`; see [plain HTTP on a home network](suite.md#plain-http-on-a-home-network) |
 
 Backup settings are in [backups and recovery](automatic-backups.md), and the
 Apps menu and community sign-in settings in [Comfyware connections](suite.md).

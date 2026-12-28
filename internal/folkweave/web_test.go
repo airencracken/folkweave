@@ -128,7 +128,7 @@ func TestRoutesPrivacyAndSecurityHeaders(t *testing.T) {
 		if w.Code != 200 {
 			t.Fatalf("route %s status %d: %s", path, w.Code, w.Body.String())
 		}
-		if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Referrer-Policy") != "no-referrer" || strings.Contains(w.Header().Get("Content-Security-Policy"), "unsafe-eval") {
+		if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Referrer-Policy") != "same-origin" || strings.Contains(w.Header().Get("Content-Security-Policy"), "unsafe-eval") {
 			t.Fatal("privacy headers missing", path)
 		}
 	}

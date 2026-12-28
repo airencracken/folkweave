@@ -110,5 +110,21 @@
     "after": "",
     "package": "./internal/folkweave",
     "run": "^TestSuspensionEndsAWaitingApproval$"
+  },
+  {
+    "name": "connections follow the home HTTP setting",
+    "file": "internal/folkweave/connect.go",
+    "before": "a.config.PlainHTTP",
+    "after": "connect.HomeNetwork",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectOnAHomeNetwork$"
+  },
+  {
+    "name": "forms hide their origin over plain HTTP",
+    "file": "internal/folkweave/web.go",
+    "before": "\"Referrer-Policy\", \"same-origin\"",
+    "after": "\"Referrer-Policy\", \"no-referrer\"",
+    "package": "./internal/folkweave",
+    "run": "^TestConnectOnAHomeNetwork$"
   }
 ]

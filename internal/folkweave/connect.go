@@ -32,14 +32,15 @@ func (a *App) setupConnect() error {
 		CheckCSRF: func(r *http.Request) bool {
 			return len(r.PostForm["csrf"]) == 1 && token.Equal(r.PostForm.Get("csrf"), state(r).CSRF)
 		},
-		Prompt:  a.connectPrompt,
-		Confirm: a.confirmConnect,
-		Mint:    a.store.connectKey,
-		Stamp:   a.store.keyStamp,
-		End:     a.store.EndAPIKey,
-		SignIn:  "/login",
-		Cookie:  "folkweave",
-		Secure:  func(*http.Request) bool { return a.base.Scheme == "https" },
+		Prompt:    a.connectPrompt,
+		Confirm:   a.confirmConnect,
+		Mint:      a.store.connectKey,
+		Stamp:     a.store.keyStamp,
+		End:       a.store.EndAPIKey,
+		SignIn:    "/login",
+		Cookie:    "folkweave",
+		Secure:    func(*http.Request) bool { return a.base.Scheme == "https" },
+		PlainHTTP: a.config.PlainHTTP,
 		Page: connect.Page{
 			Stylesheets: []string{"/static/comfyware/components.css", "/static/app.css", "/static/comfyware/palettes.css"},
 			Palette: func(r *http.Request) ui.Palette {
