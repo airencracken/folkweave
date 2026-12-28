@@ -1,0 +1,58 @@
+[
+  {
+    "name": "the paper's window is at most a week or so",
+    "file": "internal/folkweave/api_shared.go",
+    "before": " && until.Sub(from) <= sharedSpan",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestSharedWindow$"
+  },
+  {
+    "name": "a window runs forward",
+    "file": "internal/folkweave/api_shared.go",
+    "before": "until.After(from) &&",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestSharedWindow$"
+  },
+  {
+    "name": "a window takes nothing else",
+    "file": "internal/folkweave/api_shared.go",
+    "before": "len(values) == 0 && from.Year()",
+    "after": "from.Year()",
+    "package": "./internal/folkweave",
+    "run": "^TestSharedWindow$"
+  },
+  {
+    "name": "a repost is not news",
+    "file": "internal/folkweave/api_shared.go",
+    "before": " AND coalesce(p.repost_kind,'')=''",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestSharedAPIKinds$"
+  },
+  {
+    "name": "a post list says there is more",
+    "file": "internal/folkweave/api_shared.go",
+    "before": "more || len(posts) > limit",
+    "after": "more",
+    "package": "./internal/folkweave",
+    "run": "^TestSharedAPIContract$"
+  },
+  {
+    "name": "a week of posts starts with its first moment",
+    "file": "internal/folkweave/api_shared.go",
+    "before": "p.created_at>=?",
+    "after": "p.created_at>?",
+    "package": "./internal/folkweave",
+    "run": "^TestSharedAPIContract$"
+  },
+  {
+    "name": "a week of posts ends before the next",
+    "file": "internal/folkweave/api_shared.go",
+    "before": "p.created_at<?",
+    "after": "p.created_at<=?",
+    "package": "./internal/folkweave",
+    "run": "^TestSharedAPIContract$"
+  }
+]

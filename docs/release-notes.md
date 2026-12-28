@@ -26,6 +26,10 @@ your Search page finds: posts, events, replies and photo descriptions. Programs
 use [`GET /api/v1/search`](api.md#search), with the Read permission. Folkweave
 keeps no record of what you search for.
 
+Overlook's Sunday paper can show what was posted during the week. Programs use
+[`GET /api/v1/shared`](api.md#posts-from-a-stretch-of-time), with the Read
+permission.
+
 Connecting needs HTTPS, or both apps on the same machine. `FOLKWEAVE_HOME_HTTP=true`
 also allows plain HTTP at private IP addresses, unencrypted, and can list names
 and other ranges; it is off by default. See [plain HTTP on a home network](suite.md#plain-http-on-a-home-network).

@@ -62,6 +62,7 @@ answers 404, as it does when signed out.
 | GET | `/api/v1/timeline?limit=N` | The same, for 1 to 20 posts |
 | GET | `/api/v1/for-you` | Replies waiting for you, newest first |
 | GET | `/api/v1/search?q=TEXT` | What matches in posts, replies and photo descriptions, newest first |
+| GET | `/api/v1/shared?from=TIME&until=TIME` | What was posted between two times, newest first |
 | GET | `/photos/ID` | A photo as JPEG |
 | GET | `/account/export` | Your ZIP archive |
 
@@ -177,6 +178,32 @@ uses it to search all your apps at once.
 - `q` is 1 to 120 characters, matched as written. `limit` works as above.
 - Folkweave does not log or keep what you search for. A reverse proxy may write
   addresses, `q` included, to its access log; see that proxy's settings.
+
+## Posts from a stretch of time
+
+`GET /api/v1/shared` lists what was posted between two times, newest first.
+Overlook's Sunday paper asks for one week. `from` and `until` are times with a UTC offset, such as
+`2026-12-20T08:00:00Z`, at most 8 days apart; `until` itself is not included.
+`limit` is 1 to 20, 20 without it. Anything else answers 400.
+
+```json
+{
+  "items": [
+    {"kind": "post", "id": 42, "page_id": 42, "from": "Alice",
+     "text": "Gran is home from the hospital.",
+     "photos": [{"id": "PHOTO_ID", "alt": "Gran on the porch", "width": 1920, "height": 1280}],
+     "event": {"title": "Welcome home tea", "place": "Our place",
+               "starts_at": "2026-12-30T15:00:00Z", "ends_at": "2026-12-30T17:00:00Z"},
+     "at": "2026-12-23T10:15:00Z"}
+  ],
+  "more": false
+}
+```
+
+- `text` is one line of at most 1,200 characters, or a poll's question when the
+  post has no text. `photos` and `event` appear only when the post has them.
+- Reposts are left out, and replies are not counted or listed.
+- Reading the list marks nothing as seen.
 
 `saved` shows only your own saved state. Responses never include password
 hashes, session or invitation secrets, or photo bytes. An export holds only
