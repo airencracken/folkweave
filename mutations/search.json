@@ -1,0 +1,74 @@
+[
+  {
+    "name": "a reply result carries the reply",
+    "file": "internal/folkweave/api_search.go",
+    "before": "item.Kind, item.ID = \"reply\", hit.position[3]",
+    "after": "item.Kind = \"reply\"",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "a photo result carries its photo",
+    "file": "internal/folkweave/api_search.go",
+    "before": "item.Kind, item.Photo = \"photo\", hit.PhotoID",
+    "after": "item.Kind = \"photo\"",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "the search route keeps the limit",
+    "file": "internal/folkweave/api_search.go",
+    "before": "page.Hits[:min(limit, len(page.Hits))]",
+    "after": "page.Hits",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "a search says when there is more than the limit",
+    "file": "internal/folkweave/api_search.go",
+    "before": " || len(page.Hits) > limit",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "a search says when there is another page",
+    "file": "internal/folkweave/api_search.go",
+    "before": "page.Next != \"\" || ",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIMatchesTheSearchPage$"
+  },
+  {
+    "name": "the search route takes only q and limit",
+    "file": "internal/folkweave/api_search.go",
+    "before": " || len(q) != 1 ||",
+    "after": " ||",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "the search route takes q once",
+    "file": "internal/folkweave/api_search.go",
+    "before": " || len(q[\"q\"]) != 1",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "the search route needs something to look for",
+    "file": "internal/folkweave/api_search.go",
+    "before": " || strings.TrimSpace(q.Get(\"q\")) == \"\"",
+    "after": " || strings.TrimSpace(q.Get(\"q\")) == \"an old boat\"",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "an invalid search is the caller's mistake",
+    "file": "internal/folkweave/api_search.go",
+    "before": "if errors.Is(err, ErrInvalid) {",
+    "after": "if errors.Is(err, ErrInvalid) && limit < 0 {",
+    "package": "./internal/folkweave",
+    "run": "^TestSearchAPIContract$"
+  }
+]

@@ -61,6 +61,7 @@ answers 404, as it does when signed out.
 | GET | `/api/v1/timeline` | A short summary of the 5 newest posts, for widgets |
 | GET | `/api/v1/timeline?limit=N` | The same, for 1 to 20 posts |
 | GET | `/api/v1/for-you` | Replies waiting for you, newest first |
+| GET | `/api/v1/search?q=TEXT` | What matches in posts, replies and photo descriptions, newest first |
 | GET | `/photos/ID` | A photo as JPEG |
 | GET | `/account/export` | Your ZIP archive |
 
@@ -151,6 +152,31 @@ follow, that you have not dealt with. Overlook shows them on its Today page.
   this list marks nothing as seen.
 - `limit` is a plain number from 1 to 20, given once; without it you get up to
   10. `more` says that others are waiting. Any other parameter answers 400.
+
+## Search
+
+`GET /api/v1/search?q=TEXT` finds what the Search page finds without its other
+filters: posts, events, replies and photo descriptions, newest first. Overlook
+uses it to search all your apps at once.
+
+```json
+{
+  "items": [
+    {"kind": "reply", "id": 31, "page_id": 42, "from": "Alice",
+     "text": "The lake was freezing. I went in twice.", "at": "2026-08-02T10:15:00Z"},
+    {"kind": "photo", "id": 40, "page_id": 40, "from": "Jules",
+     "text": "The lake at sunset", "photo": "PHOTO_ID", "at": "2026-08-01T19:40:00Z"}
+  ],
+  "more": false
+}
+```
+
+- `kind` is `post`, `reply` or `photo`. A post is at `/posts/PAGE_ID`, a reply
+  at `/posts/PAGE_ID#reply-ID`, and a photo at `/posts/PAGE_ID/photos/PHOTO`.
+- `text` is the passage that matched, one line of at most 280 characters.
+- `q` is 1 to 120 characters, matched as written. `limit` works as above.
+- Folkweave does not log or keep what you search for. A reverse proxy may write
+  addresses, `q` included, to its access log; see that proxy's settings.
 
 `saved` shows only your own saved state. Responses never include password
 hashes, session or invitation secrets, or photo bytes. An export holds only

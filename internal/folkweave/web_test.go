@@ -117,13 +117,13 @@ func TestRoutesPrivacyAndSecurityHeaders(t *testing.T) {
 	if w.Code != 404 {
 		t.Fatal("anonymous photo route", w.Code)
 	}
-	for _, path := range []string{"/api/v1/me", "/api/v1/for-you", "/api/v1/posts", "/api/v1/posts/1"} {
+	for _, path := range []string{"/api/v1/me", "/api/v1/for-you", "/api/v1/search?q=family", "/api/v1/posts", "/api/v1/posts/1"} {
 		if w = c.request("GET", path, nil, nil); w.Code != 401 {
 			t.Fatal(path, w.Code)
 		}
 	}
 	c.signIn(t, "owner")
-	for _, path := range []string{"/", "/saved", "/people", "/account", "/invitations", "/settings", post.URL(), post.URL() + "/edit", "/people/1", "/api/v1/me", "/api/v1/for-you", "/api/v1/posts", "/api/v1/posts/1", post.Photos[0].URL()} {
+	for _, path := range []string{"/", "/saved", "/people", "/account", "/invitations", "/settings", post.URL(), post.URL() + "/edit", "/people/1", "/api/v1/me", "/api/v1/for-you", "/api/v1/search?q=family", "/api/v1/posts", "/api/v1/posts/1", post.Photos[0].URL()} {
 		w = c.request("GET", path, nil, nil)
 		if w.Code != 200 {
 			t.Fatalf("route %s status %d: %s", path, w.Code, w.Body.String())

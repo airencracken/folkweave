@@ -195,6 +195,7 @@ func (a *App) newAPIRouter() *apiscope.Router {
 		},
 	}
 	api.HandleFunc("GET /api/v1/for-you", "read", a.apiForYou)
+	api.HandleFunc("GET /api/v1/search", "read", a.apiSearch)
 	api.HandleFunc("GET /api/v1/me", "read", a.apiMe)
 	api.HandleFunc("GET /api/v1/posts", "read", a.apiPosts)
 	api.HandleFunc("GET /api/v1/posts/{id}", "read", a.apiPost)
