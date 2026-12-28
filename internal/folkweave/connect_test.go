@@ -12,6 +12,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -120,6 +121,21 @@ func TestAppServesConnect(t *testing.T) {
 	connecttest.Check(t, connecttest.App{
 		ID: "folkweave", URL: running.URL, Member: &http.Client{Jar: jar},
 		Username: "owner", Password: testPassword, ReadPath: "/api/v1/me", SignIn: "/login",
+		ChangePassword: func(t *testing.T) {
+			// As set-password does, from another process.
+			other, err := Open(filepath.Dir(s.Path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = other.Close() }()
+			hash, err := bcrypt.GenerateFromPassword([]byte("another-long-password"), bcrypt.MinCost)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := other.SetPassword(testContext, "owner", string(hash)); err != nil {
+				t.Fatal(err)
+			}
+		},
 	})
 	if n := countRows(t, s, "SELECT count(*) FROM api_keys"); n != 0 {
 		t.Fatal("the checks left keys", n)
@@ -192,6 +208,30 @@ func TestConnectRefusesAccountsThatLostAccess(t *testing.T) {
 				t.Error("keys", n)
 			}
 		})
+	}
+}
+
+// Suspension revokes keys for good, so a restored member approves again.
+func TestSuspensionEndsAWaitingApproval(t *testing.T) {
+	s, c := connectFixture(t)
+	alice := testMember(t, s, "alice")
+	c.signIn(t, "alice")
+	body := approve(t, c)
+	for _, disabled := range []bool{true, false} {
+		if err := s.SetDisabled(testContext, 1, alice, disabled); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w := exchange(c.app, body); w.Code != http.StatusBadRequest {
+		t.Fatal("exchange", w.Code, w.Body)
+	}
+	if n := countRows(t, s, "SELECT count(*) FROM api_keys"); n != 0 {
+		t.Fatal("keys", n)
+	}
+	c = &testClient{app: c.app, cookies: map[string]*http.Cookie{}}
+	c.signIn(t, "alice")
+	if w := exchange(c.app, approve(t, c)); w.Code != 200 {
+		t.Fatal("a restored member can't connect", w.Code, w.Body)
 	}
 }
 

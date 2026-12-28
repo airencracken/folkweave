@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/airencracken/comfylib/connect"
@@ -34,6 +35,7 @@ func (a *App) setupConnect() error {
 		Prompt:  a.connectPrompt,
 		Confirm: a.confirmConnect,
 		Mint:    a.store.connectKey,
+		Stamp:   a.store.keyStamp,
 		End:     a.store.EndAPIKey,
 		SignIn:  "/login",
 		Cookie:  "folkweave",
@@ -96,6 +98,14 @@ func (s *Store) connectKey(ctx context.Context, member int64, label string) (str
 		return "", "", connect.Problem(tooManyKeysMessage)
 	}
 	return u.Username, key, err
+}
+
+// keyStamp changes whenever a member's keys are revoked together: when their
+// password is reset, here or from the command line, or a member is suspended.
+func (s *Store) keyStamp(ctx context.Context, member int64) (string, error) {
+	var hash string
+	err := s.db.QueryRowContext(ctx, "SELECT password_hash FROM users WHERE id=?", member).Scan(&hash)
+	return token.Hash(hash + " " + strconv.FormatInt(s.suspensions.Load(), 10)), err
 }
 
 // EndAPIKey deletes the key presented, matching its whole digest and not

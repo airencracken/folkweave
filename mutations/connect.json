@@ -94,5 +94,21 @@
     "after": "if false {",
     "package": "./internal/folkweave",
     "run": "^TestOnlyConnectSkipsTheFormCheck$"
+  },
+  {
+    "name": "a password reset ends a waiting approval",
+    "file": "internal/folkweave/connect.go",
+    "before": "token.Hash(hash + \" \" +",
+    "after": "token.Hash(\" \" +",
+    "package": "./internal/folkweave",
+    "run": "^TestAppServesConnect$"
+  },
+  {
+    "name": "a suspension ends a waiting approval",
+    "file": "internal/folkweave/store.go",
+    "before": "\t\ts.suspensions.Add(1)\n",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestSuspensionEndsAWaitingApproval$"
   }
 ]

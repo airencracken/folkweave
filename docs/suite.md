@@ -103,7 +103,8 @@ reaches the browser.
 - The key is listed under **Account**, in **API keys**, as
   `Overlook (home.example.org)`. It counts toward the member's 10 keys and
   stops working when revoked there, when the member is suspended, or when an
-  owner resets their password.
+  owner resets their password. Suspension and a reset also end an
+  approval that Overlook has not finished using.
 - Someone signed out signs in first, then returns to the same page. A waiting
   share draft opens before it.
 - The read-only demo has no `/connect` page.

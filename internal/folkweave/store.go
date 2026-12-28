@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -41,6 +42,9 @@ var (
 type Store struct {
 	db   *sql.DB
 	Path string
+	// suspensions counts suspensions, so an approval waiting to become a key
+	// ends with the member's keys even if they are restored at once.
+	suspensions atomic.Int64
 }
 type User struct {
 	Timezone string `json:"-"`
@@ -485,7 +489,13 @@ func (s *Store) SetDisabled(ctx context.Context, actor, id int64, disabled bool)
 			return err
 		}
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	if disabled {
+		s.suspensions.Add(1)
+	}
+	return nil
 }
 func (s *Store) Configure(ctx context.Context, actor int64, title, about, palette string) error {
 	title = strings.TrimSpace(title)
