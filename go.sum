@@ -1,5 +1,5 @@
-github.com/airencracken/comfylib v0.20.0 h1:rWT9zpVBr/zlxMlGo9e3DvBAEyqLAWf+QddHvXUHk1g=
-github.com/airencracken/comfylib v0.20.0/go.mod h1:ZBTLYYWo0uSvs/qN8vL+bNnFyENAX87VsrwWUj/kovY=
+github.com/airencracken/comfylib v0.20.1-0.20261228180531-d524343e1b54 h1:/Th6RpcP70PHbBgoi08YTHtzgz/gvYnWY+KuJtrUCmU=
+github.com/airencracken/comfylib v0.20.1-0.20261228180531-d524343e1b54/go.mod h1:ZBTLYYWo0uSvs/qN8vL+bNnFyENAX87VsrwWUj/kovY=
 github.com/airencracken/comfylib/oidc v0.1.1 h1:Y/SGW4Vd6OhuGQ4/DQA2Vm/opEwywYrUIziD1fIqE+c=
 github.com/airencracken/comfylib/oidc v0.1.1/go.mod h1:NcFUqH0d8oiXAyPrZ7uD6cAQKM9Q7402/LsBVdzlv+0=
 github.com/coreos/go-oidc/v3 v3.21.0 h1:wZo4Q9Pum8dYEj0eMUPrqR+kvuGkeUplbLpNCkBqoWM=
