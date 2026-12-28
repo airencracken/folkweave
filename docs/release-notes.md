@@ -4,7 +4,7 @@ Back up the stopped data directory before every upgrade, and keep that copy
 until you are sure you will not go back. An older Folkweave cannot open a
 database that a newer one has upgraded.
 
-## Unreleased
+## 0.21.0
 
 Connect Overlook to Folkweave from Overlook itself. Press **Connect** there,
 check what it will be able to read, and enter your Folkweave password. There
@@ -37,8 +37,8 @@ and other ranges; it is off by default. See [plain HTTP on a home network](suite
 Forms, sign-in included, now work over plain HTTP at a network address. Browsers
 hid the origin that the cross-site check needs.
 
-Connecting needs a Comfylib release with `connect`. The database schema is
-unchanged.
+This release uses Comfylib 0.21.0. Back up the data directory before upgrading.
+The database schema is unchanged.
 
 ## 0.20.0
 
