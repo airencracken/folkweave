@@ -24,8 +24,11 @@ test-browser: build
 test-scale:
 	FOLKWEAVE_SCALE=1 go test -count=1 -run '^TestScale$$' -v ./internal/folkweave
 
+# RACE_SHARD=I/N runs every Nth race test, starting at test I; CI spreads
+# shards 0 to N-1 over parallel jobs.
+RACE_SHARD ?= 0/1
 test-race:
-	go test -race ./...
+	GOWORK=off python3 scripts/comfy.py race --shard "$(RACE_SHARD)"
 
 # Checks every mutation entry still fits the tree in about a second, without
 # running tests. CI shards mutations/*.json, so this checks the same glob.
@@ -33,7 +36,7 @@ test-mutation-anchors:
 	python3 scripts/comfy.py mutate --check mutations/*.json
 
 test-mutations:
-	python3 scripts/comfy.py mutate --jobs 2 mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json mutations/polls.json mutations/clips.json mutations/share.json mutations/api_keys.json mutations/api_timeline.json mutations/join.json mutations/connect.json mutations/for_you.json mutations/search.json mutations/shared.json
+	python3 scripts/comfy.py mutate mutations/core.json mutations/previews.json mutations/album_cards.json mutations/audit.json mutations/polls.json mutations/clips.json mutations/share.json mutations/api_keys.json mutations/api_timeline.json mutations/join.json mutations/connect.json mutations/for_you.json mutations/search.json mutations/shared.json
 
 check: test-mutation-anchors test-suite-assets test-config test-cli
 	python3 scripts/comfy.py test-containers

@@ -10,7 +10,7 @@ defaults:
     shell: bash --noprofile --norc {0}
 # The checks, race tests and mutation shards run at the same time. The
 # shards together run every table in mutations/, which holds every table
-# make test-mutations runs, with the same --jobs.
+# make test-mutations runs.
 jobs:
   check:
     runs-on: ubuntu-24.04
@@ -40,6 +40,11 @@ jobs:
   race:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+        parts: [3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
@@ -47,7 +52,10 @@ jobs:
           go-version: '1.27.5'
           cache: true
           check-latest: true
-      - run: make test-race
+      - name: Download pinned modules
+        run: go mod download || exit 1
+      - name: Race tests, part ${{ matrix.part }} of ${{ matrix.parts }}
+        run: make test-race RACE_SHARD="${{ matrix.part }}/${{ matrix.parts }}" || exit 1
 
   mutations:
     runs-on: ubuntu-24.04
@@ -55,8 +63,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1]
-        shards: [2]
+        shard: [0, 1, 2, 3]
+        shards: [4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
@@ -67,7 +75,4 @@ jobs:
       - name: Download pinned modules
         run: go mod download || exit 1
       - name: Mutations, shard ${{ matrix.shard }} of ${{ matrix.shards }}
-        run: |
-          list=$(sh scripts/mutation-shard.sh "${{ matrix.shard }}/${{ matrix.shards }}" mutations/*.json) || exit 1
-          mapfile -t tables <<< "$list" || exit 1
-          python3 scripts/comfy.py mutate --jobs 2 "${tables[@]}" || exit 1
+        run: python3 scripts/comfy.py mutate --shard "${{ matrix.shard }}/${{ matrix.shards }}" mutations/*.json || exit 1

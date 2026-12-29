@@ -222,7 +222,8 @@ for (const javascript of [true, false]) {
       assert.equal(returned.pathname, '/search');
       assert.equal(returned.searchParams.get('q'), 'flask');
       assert.match(returned.hash, /^#result-/);
-      assert.equal(await page.locator(returned.hash).getByRole('link', {name: 'Reply by Jules'}).count(), 1);
+      // The address changes before the page has arrived, so wait for the result.
+      await page.locator(returned.hash).getByRole('link', {name: 'Reply by Jules'}).waitFor();
 
       await page.locator(returned.hash).getByRole('link', {name: 'Reply by Jules'}).click();
       await page.locator('article.post').getByRole('button', {name: 'Save', exact: true}).click();
