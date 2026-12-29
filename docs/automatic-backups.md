@@ -16,6 +16,12 @@ Metrics; details of a failure are in the server log.
 Archives use zstd when it is installed and gzip otherwise. Restoring a zstd
 archive needs the `zstd` program.
 
+If backups stop, owners see a warning on the timeline, with the reason
+and the setting to change on **Settings**. A single failure
+that passes on the next try does not cause one. A full disk or a size limit
+does so at once, and is tried again at the next scheduled backup or a minute
+after a restart. Setting the interval to `0` turns off backups and the warning.
+
 ## Back up by hand
 
 This works while the server runs and creates a new directory holding

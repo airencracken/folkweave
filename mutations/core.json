@@ -438,5 +438,37 @@
     "after": "if false {",
     "package": "./internal/folkweave",
     "run": "^TestReadingProgressMigrationRollsBackAndKeepsData$"
+  },
+  {
+    "name": "members never see that backups stopped",
+    "file": "internal/folkweave/web.go",
+    "before": "p.View == \"timeline\" && !p.Saved && state(r).User != nil && state(r).User.Owner()",
+    "after": "p.View == \"timeline\" && !p.Saved",
+    "package": "./internal/folkweave",
+    "run": "^TestOwnersAreWarnedWhenBackupsStop$"
+  },
+  {
+    "name": "the front page warns the owner",
+    "file": "internal/folkweave/templates/pages.html",
+    "before": "{{backupNotice .Backup \"/settings#backups\"}}",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestOwnersAreWarnedWhenBackupsStop$"
+  },
+  {
+    "name": "settings explain stopped backups",
+    "file": "internal/folkweave/templates/pages.html",
+    "before": "{{backupDetails .Backup}}",
+    "after": "",
+    "package": "./internal/folkweave",
+    "run": "^TestOwnersAreWarnedWhenBackupsStop$"
+  },
+  {
+    "name": "an oversized database is reported as a limit",
+    "file": "internal/folkweave/store.go",
+    "before": "Need: pages * size",
+    "after": "Need: 0",
+    "package": "./internal/folkweave",
+    "run": "^TestSnapshotOverItsLimitSaysSo$"
   }
 ]

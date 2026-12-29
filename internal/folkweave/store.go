@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	_ "embed"
 	"errors"
-	"fmt"
 	"github.com/airencracken/comfylib/analytics"
+	"github.com/airencracken/comfylib/autobackup"
 	"github.com/airencracken/comfylib/displaytime"
 	"net/url"
 	"os"
@@ -548,7 +548,7 @@ func (s *Store) Snapshot(ctx context.Context, directory string, limit int64) err
 		return err
 	}
 	if pages > limit/max(size, 1) {
-		return fmt.Errorf("snapshot exceeds its byte limit")
+		return &autobackup.LimitError{Limit: limit, Need: pages * size}
 	}
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return err
@@ -566,7 +566,7 @@ func (s *Store) Snapshot(ctx context.Context, directory string, limit int64) err
 	}
 	if info.Size() > limit {
 		os.Remove(path)
-		return errors.New("snapshot exceeds its byte limit")
+		return &autobackup.LimitError{Limit: limit, Need: info.Size()}
 	}
 	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}).String())
 	if err != nil {

@@ -184,7 +184,7 @@ func newApp(store *Store, c Config, readOnly bool) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	functions := template.FuncMap{"eventInputTime": eventInputTime, "themePicker": ui.ThemePicker, "photoLimit": func() string { return ui.Size(MaxPhotoBytes) }, "clipLimit": func() string { return ui.Size(MaxClipBytes) }, "clipPostLimit": func() string { return ui.Size(MaxPostClipBytes) }, "clipCount": func() int { return MaxClips }, "clipBytes": func() int64 { return MaxClipBytes }, "photoBytes": func() int64 { return MaxPhotoBytes }, "photoCount": func() int { return MaxPhotos }, "photoNumber": func(index int) int { return index + 1 }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "linkify": linkify, "canEdit": func(u *User, p Post) bool { return u != nil && u.ID == p.Author.ID && p.Repost == nil }, "canDelete": func(u *User, id int64) bool { return u != nil && (u.Owner() || u.ID == id) }}
+	functions := template.FuncMap{"eventInputTime": eventInputTime, "themePicker": ui.ThemePicker, "photoLimit": func() string { return ui.Size(MaxPhotoBytes) }, "clipLimit": func() string { return ui.Size(MaxClipBytes) }, "clipPostLimit": func() string { return ui.Size(MaxPostClipBytes) }, "clipCount": func() int { return MaxClips }, "clipBytes": func() int64 { return MaxClipBytes }, "photoBytes": func() int64 { return MaxPhotoBytes }, "photoCount": func() int { return MaxPhotos }, "photoNumber": func(index int) int { return index + 1 }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "backupNotice": admin.BackupNotice, "backupDetails": admin.BackupDetails, "linkify": linkify, "canEdit": func(u *User, p Post) bool { return u != nil && u.ID == p.Author.ID && p.Repost == nil }, "canDelete": func(u *User, id int64) bool { return u != nil && (u.Owner() || u.ID == id) }}
 	functions["photoGallery"] = func(id int64, photos []Photo) photoGallery { return photoGallery{PostID: id, Photos: photos} }
 	functions["photoViewURL"] = photoViewURL
 	functions["readingLink"] = readingLink
@@ -506,6 +506,9 @@ func (a *App) page(r *http.Request, p Page) Page {
 	p.FactorEnabled = a.factor.Enabled()
 	if state(r).User != nil && state(r).User.Owner() && (p.View == "settings" || p.View == "metrics") {
 		p.Overview = admin.WithOperations(p.Overview, a.config.Version, a.Backups.Status(), "FOLKWEAVE_")
+	}
+	if p.View == "timeline" && !p.Saved && state(r).User != nil && state(r).User.Owner() {
+		p.Backup = a.Backups.Status()
 	}
 	p.User = state(r).User
 	p.ReadOnly = a.readOnly

@@ -190,7 +190,7 @@ func TestOwnerSeesBackupSummaryInsteadOfRawError(t *testing.T) {
 		if strings.Contains(body, raw) || strings.Contains(body, "/var/lib") {
 			t.Fatal(path, "shows the raw backup error")
 		}
-		if strings.Count(body, autobackup.FailureSummary) != 1 {
+		if strings.Count(body, "No backup has been made yet") != 1 {
 			t.Fatal(path, "missing backup summary")
 		}
 	}
